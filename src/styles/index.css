@@ -1,0 +1,24 @@
+@import 'tailwindcss';
+
+/*
+ * Design tokens. `brand-*` is the one accent colour (currently Tailwind teal), so
+ * re-theming means changing these lines plus `themeColor` in src/app/brand.ts.
+ * `inline` makes utilities use the referenced value directly.
+ */
+@theme inline {
+  --color-brand-50: var(--color-teal-50);
+  --color-brand-100: var(--color-teal-100);
+  --color-brand-600: var(--color-teal-600);
+  --color-brand-700: var(--color-teal-700);
+  --color-brand-800: var(--color-teal-800);
+}
+
+@layer base {
+  html {
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  body {
+    @apply min-h-dvh bg-stone-50 text-stone-900 antialiased;
+  }
+}
