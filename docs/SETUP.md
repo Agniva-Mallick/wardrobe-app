@@ -85,8 +85,10 @@ console.cloud.google.com (no billing account needed).
 Where the Client ID/secret go:
 
 - Hosted: Supabase dashboard → Google provider (step 3.3).
-- Local: the gitignored env file read by `supabase/config.toml` (set up in slice 2; see
-  README).
+- Local: copy `supabase/.env.example` to **`supabase/.env`** (gitignored) and fill in
+  `SUPABASE_AUTH_EXTERNAL_GOOGLE_CLIENT_ID` and `SUPABASE_AUTH_EXTERNAL_GOOGLE_SECRET`.
+  Not the root `.env`: Supabase CLI 3.x reads `supabase/.env`, and Vite reads root `.env*`
+  files.
 
 ## 5. Cloudflare Pages
 

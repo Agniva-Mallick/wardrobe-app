@@ -4,46 +4,98 @@ A mobile-first PWA that digitises your closet and suggests outfits for real Indi
 occasions: college, office, interviews, haldi, mehendi, sangeet, Durga Puja, Diwali and more.
 It knows what's in the laundry, at the istriwala or lent to a friend, and avoids repeats.
 
-**Status:** Phase 1 (MVP), slice 1 of 8 done: app shell with four tabs, installable PWA.
-See [docs/PLAN.md](docs/PLAN.md) for the roadmap.
+**Status:** Phase 1 (MVP). Slice 1 (app shell, installable PWA) is done; slice 2 (database,
+Google sign-in, onboarding) is in progress. See [docs/PLAN.md](docs/PLAN.md) for the roadmap.
 
 Runs entirely on free tiers: React + TypeScript + Vite, Tailwind CSS, TanStack Query,
-Supabase (Postgres, Auth, Storage), Cloudflare Pages.
+Supabase (Postgres, Auth, Storage, Row Level Security), Cloudflare Pages.
 
 ## Prerequisites
 
 - **Node.js 24** (see `.nvmrc`) and npm
 - **Git**
-- From slice 2: **Docker Desktop** (WSL 2 backend on Windows) for the local Supabase stack.
-  The Supabase CLI is a dev dependency, run with `npx supabase …` (no global install).
+- **Docker Desktop** (WSL 2 backend on Windows) for the local Supabase stack. Install steps:
+  [docs/SETUP.md §1](docs/SETUP.md#1-docker-desktop-windows-11-wsl-2-backend).
+- A **Google OAuth client** for sign-in ([docs/SETUP.md §4](docs/SETUP.md#4-google-cloud-oauth-client)).
+  Its redirect URIs must include `http://127.0.0.1:54321/auth/v1/callback` for local dev.
 
-## Getting started
+The Supabase CLI is a dev dependency (`npm run db:*` scripts or `npx supabase …`); no global
+install.
+
+## Local development
+
+All development runs against a **local** Supabase stack in Docker. The hosted Supabase
+project is production only.
 
 ```sh
 git clone <repo-url> wardrobe-app
 cd wardrobe-app
 npm install
-npm run dev
 ```
 
-Open http://localhost:5173. For the best picture of the mobile layout, use Chrome DevTools'
-device toolbar (Ctrl+Shift+M).
+1. **Google credentials for the local stack:** copy `supabase/.env.example` to
+   `supabase/.env` and fill in the Client ID and secret. (`copy` on Windows, `cp` elsewhere.)
+2. **Start Docker Desktop**, then the local stack (the first run downloads a few GB):
+   ```sh
+   npm run db:start
+   ```
+   Migrations in `supabase/migrations/` are applied automatically.
+3. **App environment:** copy `.env.example` to `.env.local`. Run `npm run db:status` and put
+   the API URL and the **publishable** key into `.env.local`.
+4. **Run the app:**
+   ```sh
+   npm run dev
+   ```
+   Open **http://localhost:5173** (use `localhost`, not `127.0.0.1`: sign-in sessions are
+   stored per origin). Sign in with Google, then complete onboarding.
+5. Local database UI (Supabase Studio): http://127.0.0.1:54323.
+6. When you're done: `npm run db:stop`, then quit Docker Desktop to free memory.
 
-Environment variables: copy `.env.example` to `.env.local` (`copy .env.example .env.local`
-on Windows, `cp` elsewhere). Nothing in slice 1 reads them yet.
+For the mobile layout, use Chrome DevTools' device toolbar (Ctrl+Shift+M).
+
+### Changing the database
+
+```sh
+npx supabase migration new <short_name>   # creates supabase/migrations/<timestamp>_<short_name>.sql
+# edit the SQL, then:
+npm run db:reset    # rebuild the local database from all migrations
+npm run db:test     # pgTAP tests in supabase/tests/ (RLS, storage, functions)
+npm run db:types    # regenerate src/lib/supabase/database.types.ts
+```
+
+Every table needs Row Level Security and policies; `db:test` fails if a table doesn't have
+them.
 
 ## Scripts
 
-| Script            | What it does                                                   |
-| ----------------- | -------------------------------------------------------------- |
-| `npm run dev`     | Dev server with hot reload (no service worker)                 |
-| `npm run build`   | Typecheck + production build into `dist/`                      |
-| `npm run preview` | Serve the production build at http://localhost:4173            |
-| `npm run check`   | Typecheck, lint, format check and tests: run before committing |
-| `npm test`        | Run the Vitest suite once (`npm run test:watch` to watch)      |
-| `npm run lint`    | ESLint                                                         |
-| `npm run format`  | Prettier (write)                                               |
-| `npm run icons`   | Regenerate PWA icons from `public/icon.svg`                    |
+| Script                 | What it does                                                    |
+| ---------------------- | --------------------------------------------------------------- |
+| `npm run dev`          | Dev server with hot reload (no service worker)                  |
+| `npm run build`        | Typecheck + production build into `dist/`                       |
+| `npm run preview`      | Serve the production build at http://localhost:4173             |
+| `npm run check`        | Typecheck, lint, format check and unit tests: run before commit |
+| `npm test`             | Run the Vitest suite once (`npm run test:watch` to watch)       |
+| `npm run lint`         | ESLint                                                          |
+| `npm run format`       | Prettier (write)                                                |
+| `npm run icons`        | Regenerate PWA icons from `public/icon.svg`                     |
+| `npm run db:start`     | Start the local Supabase stack (needs Docker running)           |
+| `npm run db:stop`      | Stop it                                                         |
+| `npm run db:status`    | Local URLs and keys                                             |
+| `npm run db:reset`     | Rebuild the local database from migrations                      |
+| `npm run db:test`      | Database tests (pgTAP) against the local stack                  |
+| `npm run db:types`     | Regenerate TypeScript types from the local schema               |
+| `npm run db:push:prod` | Apply new migrations to the **production** project              |
+
+### Environment files
+
+| File            | Read by      | Contains                                      | Committed? |
+| --------------- | ------------ | --------------------------------------------- | ---------- |
+| `.env.local`    | Vite (app)   | `VITE_SUPABASE_URL`, publishable key (public) | No         |
+| `supabase/.env` | Supabase CLI | Google OAuth Client ID + secret (local stack) | No         |
+| `*.example`     | humans       | Templates for the two files above             | Yes        |
+
+Never put a secret in a `VITE_*` variable or a root `.env*` file: Vite can bundle those
+into the browser code.
 
 ### Testing the PWA locally
 
@@ -63,21 +115,42 @@ HTTPS deploy.)
 
 ```
 src/
-  app/            router, providers, layout, bottom nav, brand (name/colours)
-  features/       today, closet, plan, profile
+  app/            routes, providers, layout, bottom nav, brand (name/colours)
+  features/       auth, today, closet, plan, profile
   components/ui/  shared UI pieces
-  domain/         pure TS: categories, colours, occasions, wash rules
+  hooks/          shared React hooks
+  domain/         pure TS: occasions (later: categories, colours, wash rules)
   engine/         pure TS outfit engine (no React/Supabase; enforced by ESLint)
-  lib/            adapters for Supabase, photos, weather
+  lib/            adapters: env, Supabase client + types, weather/geocoding
+  test/           test helpers
   styles/         Tailwind entry + design tokens
+supabase/
+  config.jsonc    local stack config
+  migrations/     schema, RLS policies, storage, functions
+  tests/database/ pgTAP tests
 docs/             brief, agreed plan, one-time setup
 ```
 
 ## Deploying
 
-Cloudflare Pages builds `main` on every push (`npm run build` → `dist`). First-time setup of
-Supabase, Google OAuth and Cloudflare: [docs/SETUP.md](docs/SETUP.md). The full deploy
-workflow (database migrations first, then push) is documented from slice 2.
+First-time setup of Supabase, Google OAuth and Cloudflare Pages:
+[docs/SETUP.md](docs/SETUP.md). Once per machine, link the CLI to the production project:
+
+```sh
+npx supabase login
+npx supabase link --project-ref <your-project-ref>   # asks for the database password
+```
+
+Each release, **database first, then code** (so the new app never runs on an old schema):
+
+```sh
+npm run check && npm run db:test
+npm run db:push:prod      # apply new migrations to production
+git push                  # Cloudflare Pages builds and deploys main
+```
+
+Production environment variables (`VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY`,
+`NODE_VERSION=24`) are set in Cloudflare Pages → Settings → Environment variables.
 
 ## Free-tier notes
 

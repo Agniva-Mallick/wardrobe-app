@@ -1,0 +1,2 @@
+-- Intentionally empty. Demo data is loaded per user from inside the app ("Load demo closet",
+-- slice 5), through RLS, so no service-role key or shared seed users are needed.

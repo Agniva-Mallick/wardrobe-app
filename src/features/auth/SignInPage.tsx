@@ -1,0 +1,63 @@
+import { useState } from 'react';
+import { Navigate } from 'react-router';
+import { brand } from '@/app/brand';
+import { Button } from '@/components/ui/Button';
+import { supabase } from '@/lib/supabase/client';
+import { useAuth } from './authContext';
+import { GoogleLogo } from './GoogleLogo';
+
+export function SignInPage() {
+  const auth = useAuth();
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  if (auth.status === 'signed_in') return <Navigate to="/today" replace />;
+
+  async function signInWithGoogle() {
+    setPending(true);
+    setError(null);
+    const { error: oauthError } = await supabase.auth.signInWithOAuth({
+      provider: 'google',
+      options: { redirectTo: `${window.location.origin}/auth/callback` },
+    });
+    // On success the browser is already leaving for Google, so we only get here on failure.
+    if (oauthError) {
+      setError(oauthError.message);
+      setPending(false);
+    }
+  }
+
+  return (
+    <main className="mx-auto flex min-h-dvh max-w-sm flex-col justify-center px-6 py-10">
+      <img src="/icon.svg" alt="" className="size-16 rounded-2xl" />
+      <h1 className="mt-6 text-3xl font-bold tracking-tight">{brand.name}</h1>
+      <p className="mt-2 text-stone-600">
+        Your closet on your phone, and outfit ideas for college, office, weddings and festivals from
+        clothes you already own.
+      </p>
+
+      <Button
+        variant="secondary"
+        fullWidth
+        loading={pending}
+        className="mt-10"
+        onClick={() => {
+          void signInWithGoogle();
+        }}
+      >
+        {pending ? null : <GoogleLogo />}
+        Continue with Google
+      </Button>
+
+      {error ? (
+        <p role="alert" className="mt-4 text-sm text-red-700">
+          {error}
+        </p>
+      ) : null}
+
+      <p className="mt-6 text-xs text-stone-500">
+        We only use your name and email address from Google. Your photos stay private to you.
+      </p>
+    </main>
+  );
+}

@@ -45,11 +45,12 @@ Status of each slice is tracked in [CLAUDE.md](../CLAUDE.md#current-status).
     API, labelled "typical weather". Show Open-Meteo attribution on the weather card.
 15. **Empty results → relax rules in a fixed order** (owner's call), and say why in the UI,
     e.g. _"Only 1 clean top, so here's one you wore 2 days ago."_ Engine test required.
-    Proposed order (confirm in slice 5):
+    Order (owner's decision, 2026-11-25; wrong weather is worse than slightly wrong
+    formality):
     1. repeat rule (`min_days_between_wears`)
-    2. weather rules (heat/rain exclusions; required layer becomes optional)
-    3. formality range widened by ±1
-    4. allowed style families widened (e.g. fusion for an ethnic occasion)
+    2. formality range widened by ±1
+    3. allowed style families widened (e.g. fusion for an ethnic occasion)
+    4. weather rules, last (heat/rain exclusions; required layer becomes optional)
 
     **Never relaxed:** any status other than `clean` (laundry, ironing, lent, stored) and
     archived items. If nothing is left after all steps, show what's missing (e.g. "No clean
@@ -74,10 +75,16 @@ Status of each slice is tracked in [CLAUDE.md](../CLAUDE.md#current-status).
   for an XGBoost ranker), `engine_version`, `source` (`today | plan`), `acted_at`. Insert
   with action `shown`; update on tap.
 - `log_wear()` Postgres function (security invoker, so RLS applies): inserts the wear log and
-  its items and bumps `wear_count`, `wears_since_wash`, `last_worn_at` in one transaction.
-- Storage: private bucket `closet`, created in a migration; policies allow only paths
-  starting with `auth.uid()`.
-- RLS on every table (`user_id = auth.uid()`); child tables check ownership via the parent.
+  its items and bumps `wear_count`, `wears_since_wash`, `last_worn_on` in one transaction;
+  returns the items now due for a wash.
+- Storage: private bucket `closet` (1 MiB/file, WebP or JPEG), created in a migration;
+  policies allow only paths starting with `auth.uid()`.
+- RLS on every table (`user_id = auth.uid()`); child tables carry `user_id` with composite
+  foreign keys to their parents, so cross-user links are impossible at the database level.
+- As built in slice 2: `last_worn_at` became **`last_worn_on date`** (calendar day, no
+  timezone drift); `items.lent_to` (free text) added; `planned_events.date` is `event_date`;
+  `suggestion_events` also stores `target_date`, and clients may only update
+  `action`/`acted_at`.
 
 ## Outfit engine design (slice 5)
 

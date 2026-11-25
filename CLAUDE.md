@@ -12,31 +12,49 @@ and young professionals, any gender.
 
 ## Current status
 
-**Phase 1, slice 1 of 8 done (2026-11-25).** Scaffold: Vite + React + TS strict, Tailwind
-v4, PWA (manifest, icons, app-shell precache, update prompt), ESLint (type-checked + engine
-boundary), Prettier, Vitest (3 app-shell tests), 4 placeholder tabs, docs.
+**Phase 1: slice 1 done (2026-11-25). Slice 2 IN PROGRESS: code committed; waiting on the
+owner for Docker, `supabase/.env`, the GitHub URL and the project ref.**
 
-**Next: slice 2 (Supabase + sign-in + first deploy).** Start of the session:
+Slice 2 done so far (all passing `npm run check`, 25 Vitest tests):
 
-1. Confirm with the owner: Docker works (`docker run --rm hello-world`), GitHub repo URL,
-   hosted project ref + publishable key, Google Client ID/secret (with both redirect URIs
-   from docs/SETUP.md §4.6), DB password at hand for `supabase link`.
-2. Add `supabase` as a devDependency; `npx supabase init`; configure `config.toml`
-   (`site_url = http://localhost:5173`, redirect URLs, Google provider via
-   `env(...)`; verify which env file the CLI reads and whether `skip_nonce_check` is
-   needed locally). Add `supabase/.env.example`.
-3. Migrations per PLAN.md "Data model refinements": all tables, CHECKs, indexes, RLS,
-   storage bucket + policies, profile trigger, `log_wear()`.
-4. pgTAP tests in `supabase/tests/` covering RLS on every table + storage
-   (`npx supabase test db`).
-5. `@supabase/supabase-js` client in `src/lib/supabase/`, env validated with zod, generated
-   `database.types.ts`, `db:*` npm scripts.
-6. Auth: Google sign-in page, session hook, protected routes; onboarding (display name,
-   city via Open-Meteo geocoding behind an interface in `src/lib/weather/`, default
-   occasion); Profile tab shows them + sign out.
-7. Push to GitHub, `npx supabase link` + `db push`, owner sets up Cloudflare (SETUP.md §5),
-   verify sign-in on the phone + two-account RLS check on the deployed app.
-8. Update README (workflow, deploy) and this status section.
+- Supabase CLI 3.4 (`supabase/config.jsonc`, Google provider via `env()`, unused services off).
+- Migrations in `supabase/migrations/`: schema + CHECKs + composite FKs, RLS on every table,
+  private `closet` bucket + storage policies, sign-up trigger + backfill, `log_wear()`.
+- pgTAP tests in `supabase/tests/database/` (01 schema security, 02 RLS isolation, 03
+  log_wear, 04 storage; 54 assertions). **Pre-checked without Docker** on PGlite (real
+  Postgres in WASM) with stubbed `auth`/`storage` schemas: all migrations apply, 54/54 pass,
+  and a deliberately leaky policy makes them fail. Still must run on the real local stack
+  (real storage schema may differ: triggers/columns on `storage.objects`).
+- `public/_headers` for Cloudflare: security headers, 1-year immutable cache for `/assets/*`,
+  `no-cache` for `/sw.js`. Not verifiable until deployed (check response headers in DevTools).
+- Frontend: env validation, Supabase client (PKCE), auth context/provider, sign-in page,
+  OAuth callback page, `RequireAuth` / `RequireProfile` guards, onboarding + profile edit
+  (name, city search via Open-Meteo geocoder, usual day), sign out.
+- `src/lib/supabase/database.types.ts` is **hand-written** in the generator's format (no
+  Docker yet). Replace it with `npm run db:types` output and fix any type errors.
+
+Blockers found at the start of slice 2 (2026-11-25):
+
+- **WSL and Docker Desktop are not installed on this PC** (`wsl -l -v` shows the not-installed
+  stub; no `docker` anywhere). Owner to follow docs/SETUP.md §1.
+- **No `supabase/.env`** with the Google Client ID/secret (owner said `.env`; none exists).
+- Owner's message had literal placeholders for the GitHub URL and project ref; ask for the
+  real values.
+
+Remaining slice 2 steps, in order:
+
+1. Confirm `docker run --rm hello-world` works and `supabase/.env` exists (check variable
+   NAMES only, never print values).
+2. `npm run db:start` → `npm run db:reset` → `npm run db:test`; fix SQL/tests until green.
+3. `npm run db:types`, diff against the hand-written file, fix type errors, `npm run check`.
+4. Copy the publishable key from `npm run db:status` into `.env.local`; `npm run dev`; owner
+   signs in with Google locally, completes onboarding, edits profile, signs out.
+5. Commit any fixes; `git remote add origin <real URL>`; `git push -u origin main`.
+6. Owner runs `npx supabase login` and `npx supabase link --project-ref <ref>` (types DB
+   password), then `npm run db:push:prod`.
+7. Owner sets up Cloudflare Pages (SETUP.md §5), then Supabase URL config (SETUP.md §3.4) and
+   Google JS origin. Verify on the phone + two-account RLS check on the deployed app.
+8. Update README/this section; next is slice 3 (closet).
 
 ## Hard constraints
 
@@ -63,8 +81,8 @@ TypeScript 6.0 (strict + `noUncheckedIndexedAccess`) · Vite 8.3 · Tailwind 4.3
 config in `src/styles/index.css`, no tailwind.config.js) · vite-plugin-pwa 2.0 · TanStack
 Query 5 · zod 4 · lucide-react 1.x · Vitest 5.1 (+ jsdom, Testing Library) · ESLint 10 +
 typescript-eslint 8 (`strictTypeChecked`) + react-hooks 7 · Prettier 3 (+ Tailwind class
-sorting) · Node 24 (`.nvmrc`).
-From slice 2: Supabase (Postgres, Auth, Storage, RLS) + Supabase CLI via `npx`.
+sorting) · Node 24 (`.nvmrc`) · supabase-js 2.119 · Supabase CLI 3.4 (devDependency; run
+via npm scripts or `npx supabase`). Postgres 17 locally.
 
 ## Commands
 
@@ -78,32 +96,53 @@ From slice 2: Supabase (Postgres, Auth, Storage, RLS) + Supabase CLI via `npx`.
 | `npm run format` / `format:check` | Prettier write / check                                          |
 | `npm test` / `npm run test:watch` | Vitest once / watch                                             |
 | `npm run icons`                   | Regenerate PWA icons from `public/icon.svg` (commit the PNGs)   |
+| `npm run db:start` / `db:stop`    | Start/stop the local Supabase stack (Docker must be running)    |
+| `npm run db:status`               | Local URLs and keys (API, Studio, publishable key)              |
+| `npm run db:reset`                | Recreate the LOCAL database from `supabase/migrations/`         |
+| `npm run db:test`                 | pgTAP tests in `supabase/tests/` against the LOCAL database     |
+| `npm run db:types`                | Regenerate `src/lib/supabase/database.types.ts` from LOCAL      |
+| `npm run db:push:prod`            | Apply new migrations to the HOSTED (production) project         |
 
-### Dev workflow (agreed; Supabase parts start in slice 2)
+### Dev workflow (agreed)
 
-1. Start Docker Desktop → `npx supabase start` (local API http://127.0.0.1:54321, Studio
-   http://127.0.0.1:54323).
-2. Build and test against the **local** stack only. Schema changes: `npx supabase migration
-new <name>` → edit SQL → `npx supabase db reset` → `npx supabase test db`.
-3. End of slice: `npm run check` → commit → `npx supabase db push` (hosted = production) →
+1. Start Docker Desktop → `npm run db:start` (API http://127.0.0.1:54321, Studio
+   http://127.0.0.1:54323). Open the app at **http://localhost:5173** (not 127.0.0.1).
+2. Build and test against the **local** stack only. Schema change: `npx supabase migration
+new <name>` → edit SQL → `npm run db:reset` → `npm run db:test` → `npm run db:types`.
+3. End of slice: `npm run check` + `npm run db:test` → commit → `npm run db:push:prod` →
    `git push` → Cloudflare Pages deploys `main`.
-4. **Never develop against hosted Supabase.**
-5. When done: `npx supabase stop`, quit Docker Desktop.
+4. **Never develop against hosted Supabase.** CLI 3.x commands are LOCAL by default and only
+   touch production with `--remote`; never run `db reset --remote` (wipes production).
+5. When done: `npm run db:stop`, quit Docker Desktop.
+
+Env files: root `.env.local` = Vite's `VITE_*` values (public; local API URL + publishable
+key). `supabase/.env` = CLI secrets for `config.jsonc` (Google Client ID/secret). Both
+gitignored; `.env.example` and `supabase/.env.example` are the templates. Keep secrets out of
+root `.env*` files: Vite reads those.
 
 ## Architecture and folder rules
 
 ```
 src/
-  app/          router, providers, layout, bottom nav, brand.ts, update prompt
-  features/     one folder per area: today, closet, plan, profile (auth from slice 2)
-  components/ui shared presentational components (PageHeader, EmptyState, …)
-  domain/       pure TS vocabulary: categories, colours, occasions, statuses, wash rules
+  app/          routes, providers, layout, bottom nav, brand.ts, update prompt
+  features/     one folder per area: auth, today, closet, plan, profile
+                (pages, guards, TanStack Query hooks in api.ts)
+  components/ui shared presentational components (Button, PageHeader, EmptyState, …)
+  hooks/        shared React hooks (useDebouncedValue)
+  domain/       pure TS vocabulary: occasions (more in slices 3/5)
   engine/       pure TS outfit engine (slice 5)
-  lib/          adapters: supabase/, photo/, weather/ (from slice 2)
+  lib/          adapters: env.ts, supabase/ (client, generated types), weather/ (geocoder)
+  test/         test helpers: fakes (session, profile), renderApp (routes + fake auth)
   styles/       index.css (Tailwind + design tokens)
-supabase/       config.toml, migrations/, tests/ (from slice 2)
+supabase/       config.jsonc, migrations/, tests/database/ (pgTAP), seed.sql (empty)
 docs/           BRIEF.md, PLAN.md, SETUP.md
 ```
+
+- Routes: public (`/sign-in`, `/auth/callback`) → `RequireAuth` (`/onboarding`) →
+  `RequireProfile` (the four tabs). Onboarding is complete when the profile has a name and a
+  city.
+- Tests that render routes use `renderApp()` from `src/test/` and must
+  `vi.mock('@/lib/supabase/client', …)`; no test talks to a network.
 
 - **`src/engine` and `src/domain` are pure TypeScript**: no React, Supabase, TanStack,
   lucide, or imports from `app/ features/ components/ lib/` (ESLint `no-restricted-imports`
@@ -157,11 +196,36 @@ docs/           BRIEF.md, PLAN.md, SETUP.md
 - **`.gitattributes` forces LF**: Windows Git + Prettier otherwise fight over line endings.
 - **`npm audit`: 4 moderate** (glob/minimatch via `workbox-build`). Build-time only, never
   shipped to users; the only "fix" downgrades vite-plugin-pwa. Accepted; recheck later.
+- **Composite foreign keys on child tables** (`(item_id, user_id) → items(id, user_id)`): the
+  database itself refuses links to another user's rows, so every RLS policy stays
+  `user_id = (select auth.uid())`.
+- **`(select auth.uid())` in policies**: evaluated once per query, not once per row.
+- **Wear dates are `date` (`last_worn_on`, `worn_on`)**, not timestamps: "worn 2 days ago"
+  must not shift at midnight UTC.
+- **`suggestion_events` is append-only for clients**: column-level grant allows updating only
+  `action`/`acted_at`; no deletes. Protects the future training data.
+- **`log_wear()` is SECURITY INVOKER**: runs as the caller, so RLS applies inside it; one
+  transaction for the log + counters.
+- **anon has no table privileges at all** (revoked), on top of RLS.
+- **PKCE OAuth flow**: tokens never appear in the URL/history; Google returns a one-time code.
+- **Sign out is `scope: 'local'`** (this device only) and clears the TanStack cache.
+- **Local stack trimmed** (realtime, mail, S3, vector, edge runtime, analytics off) to fit in
+  WSL's memory cap. The CLI suggested an experimental "lighter stack"; not adopted (stable
+  over experimental).
 
 ## Gotchas
 
 - Local Google OAuth callback: `http://127.0.0.1:54321/auth/v1/callback` (must be in the
-  Google client's redirect URIs).
+  Google client's redirect URIs). Local Google sign-in needs `skip_nonce_check: true` (set).
+- **Supabase CLI 3.x differs from most docs online:** config is `supabase/config.jsonc` (not
+  `config.toml`); `env()` values come from **`supabase/.env`** or the shell (the CLI's own
+  error text says so; older docs say root `.env`); commands are local by default and need
+  `--remote` for the hosted project; type generation is `gen types --lang typescript` (no
+  `--local` flag).
+- `@types/react` 19.3 deprecates `FormEvent`; use `SubmitEvent<HTMLFormElement>`.
+- JS bundle: 94 KB gzip after slice 1, **175 KB gzip after slice 2** (supabase-js, zod; Vite
+  warns about the 500 KB raw chunk). Slice 8: route-level code splitting, consider
+  `zod/mini`; first load matters on Indian mobile data.
 - Supabase free projects pause after 7 days idle; free tier: 500 MB DB, 1 GB storage,
   5 GB egress/month.
 - iPhone Safari may not encode WebP from canvas → fall back to JPEG (slice 3).
