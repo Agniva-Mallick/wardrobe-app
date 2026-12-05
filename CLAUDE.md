@@ -12,49 +12,52 @@ and young professionals, any gender.
 
 ## Current status
 
-**Phase 1: slice 1 done (2026-11-25). Slice 2 IN PROGRESS: code committed; waiting on the
-owner for Docker, `supabase/.env`, the GitHub URL and the project ref.**
+**Phase 1: slice 1 done (2026-11-25). Slice 2 IN PROGRESS: all local work done and verified
+(2026-12-05); left: hosted DB push, Google OAuth, GitHub push, Cloudflare deploy, phone check.**
 
-Slice 2 done so far (all passing `npm run check`, 25 Vitest tests):
+Hosted Supabase project: ref `wglleuorlfycunodqoxn` (https://wglleuorlfycunodqoxn.supabase.co),
+Mumbai, email sign-in OFF. The owner has its publishable key (needed for Cloudflare).
 
-- Supabase CLI 3.4 (`supabase/config.jsonc`, Google provider via `env()`, unused services off).
-- Migrations in `supabase/migrations/`: schema + CHECKs + composite FKs, RLS on every table,
-  private `closet` bucket + storage policies, sign-up trigger + backfill, `log_wear()`.
-- pgTAP tests in `supabase/tests/database/` (01 schema security, 02 RLS isolation, 03
-  log_wear, 04 storage; 54 assertions). **Pre-checked without Docker** on PGlite (real
-  Postgres in WASM) with stubbed `auth`/`storage` schemas: all migrations apply, 54/54 pass,
-  and a deliberately leaky policy makes them fail. Still must run on the real local stack
-  (real storage schema may differ: triggers/columns on `storage.objects`).
-- `public/_headers` for Cloudflare: security headers, 1-year immutable cache for `/assets/*`,
-  `no-cache` for `/sw.js`. Not verifiable until deployed (check response headers in DevTools).
-- Frontend: env validation, Supabase client (PKCE), auth context/provider, sign-in page,
-  OAuth callback page, `RequireAuth` / `RequireProfile` guards, onboarding + profile edit
-  (name, city search via Open-Meteo geocoder, usual day), sign out.
-- `src/lib/supabase/database.types.ts` is **hand-written** in the generator's format (no
-  Docker yet). Replace it with `npm run db:types` output and fix any type errors.
+Slice 2 done (verified on the real local stack, Docker Desktop 29.10 / Postgres 17):
 
-Blockers found at the start of slice 2 (2026-11-25):
-
-- **WSL and Docker Desktop are not installed on this PC** (`wsl -l -v` shows the not-installed
-  stub; no `docker` anywhere). Owner to follow docs/SETUP.md §1.
-- **No `supabase/.env`** with the Google Client ID/secret (owner said `.env`; none exists).
-- Owner's message had literal placeholders for the GitHub URL and project ref; ask for the
-  real values.
+- Migrations: schema + CHECKs + composite FKs, RLS on every table, private `closet` bucket +
+  storage policies, sign-up trigger + backfill, `log_wear()`, plus two fixes:
+  `explicit_grants` (revoke all from `authenticated`, grant back exactly what RLS needs) and
+  `log_wear_once_per_day` (skips items already logged that day; `FOR UPDATE` lock so two
+  concurrent taps can't both count, proven with two racing psql sessions: 1 vs 2 without it).
+- pgTAP: 5 files, **74 assertions, all pass** (`npm run db:test`). The new 03/05 tests were
+  checked to fail against a sabotaged DB (old `log_wear`, `grant all` on items).
+- Local stack starts **without Google**: `supabase/.env` with
+  `SUPABASE_AUTH_EXTERNAL_GOOGLE_ENABLED=true` + ID/secret turns it on (checked via GoTrue
+  `/auth/v1/settings`: google=false without the file, true with it).
+- **Dev sign-in** (local only): email magic link via Mailpit at http://127.0.0.1:54324,
+  form in `src/features/auth/DevSignInForm.tsx`, rendered only when `import.meta.env.DEV`.
+  The production build is byte-identical to one without the form (except a folded `null`).
+  Full PKCE flow checked via the API (otp → Mailpit → /auth/callback?code → session → profile).
+- `database.types.ts` is now real `npm run db:types` output; `npm run check` green (29 Vitest).
+- `.env.local` exists with the local URL + publishable key.
+- `public/_headers` for Cloudflare: not verifiable until deployed (check response headers).
+- Frontend: env validation, Supabase client (PKCE), auth provider, sign-in + callback pages,
+  `RequireAuth`/`RequireProfile`, onboarding + profile edit (name, city via Open-Meteo
+  geocoder, usual day), sign out.
 
 Remaining slice 2 steps, in order:
 
-1. Confirm `docker run --rm hello-world` works and `supabase/.env` exists (check variable
-   NAMES only, never print values).
-2. `npm run db:start` → `npm run db:reset` → `npm run db:test`; fix SQL/tests until green.
-3. `npm run db:types`, diff against the hand-written file, fix type errors, `npm run check`.
-4. Copy the publishable key from `npm run db:status` into `.env.local`; `npm run dev`; owner
-   signs in with Google locally, completes onboarding, edits profile, signs out.
-5. Commit any fixes; `git remote add origin <real URL>`; `git push -u origin main`.
-6. Owner runs `npx supabase login` and `npx supabase link --project-ref <ref>` (types DB
-   password), then `npm run db:push:prod`.
-7. Owner sets up Cloudflare Pages (SETUP.md §5), then Supabase URL config (SETUP.md §3.4) and
-   Google JS origin. Verify on the phone + two-account RLS check on the deployed app.
-8. Update README/this section; next is slice 3 (closet).
+1. Owner: browser check with dev sign-in → onboarding → edit profile → sign out (if not
+   reported done yet).
+2. Hosted DB: owner runs `npx supabase login` and
+   `npx supabase link --project-ref wglleuorlfycunodqoxn` (types the DB password). Then
+   `npm run db:push:prod -- --dry-run`, `npm run db:push:prod -- --yes`, and confirm with
+   `npx supabase migration list --remote` (hosted changes need `--yes` or an exported
+   `SUPABASE_YES`).
+3. Google OAuth client (SETUP.md §4) → paste ID/secret into the hosted dashboard (§3.3) and
+   into local `supabase/.env` → `db:stop`/`db:start` → test "Continue with Google" locally.
+4. GitHub repo (SETUP.md §2) → `git remote add origin <url>` → `git push -u origin main`.
+5. Cloudflare Pages (SETUP.md §5): `VITE_SUPABASE_URL=https://wglleuorlfycunodqoxn.supabase.co`,
+   publishable key, `NODE_VERSION=24` → then Supabase URL config (§3.4) and Google JS origin.
+6. On the phone: install the PWA, sign in, onboarding; two-account RLS check on the deployed
+   app; check `_headers` in DevTools.
+7. Update README/this section; next is slice 3 (closet).
 
 ## Hard constraints
 
@@ -101,7 +104,7 @@ via npm scripts or `npx supabase`). Postgres 17 locally.
 | `npm run db:reset`                | Recreate the LOCAL database from `supabase/migrations/`         |
 | `npm run db:test`                 | pgTAP tests in `supabase/tests/` against the LOCAL database     |
 | `npm run db:types`                | Regenerate `src/lib/supabase/database.types.ts` from LOCAL      |
-| `npm run db:push:prod`            | Apply new migrations to the HOSTED (production) project         |
+| `npm run db:push:prod -- --yes`   | Apply new migrations to the HOSTED (production) project         |
 
 ### Dev workflow (agreed)
 
@@ -109,7 +112,7 @@ via npm scripts or `npx supabase`). Postgres 17 locally.
    http://127.0.0.1:54323). Open the app at **http://localhost:5173** (not 127.0.0.1).
 2. Build and test against the **local** stack only. Schema change: `npx supabase migration
 new <name>` → edit SQL → `npm run db:reset` → `npm run db:test` → `npm run db:types`.
-3. End of slice: `npm run check` + `npm run db:test` → commit → `npm run db:push:prod` →
+3. End of slice: `npm run check` + `npm run db:test` → commit → `npm run db:push:prod -- --yes` →
    `git push` → Cloudflare Pages deploys `main`.
 4. **Never develop against hosted Supabase.** CLI 3.x commands are LOCAL by default and only
    touch production with `--remote`; never run `db reset --remote` (wipes production).
@@ -209,9 +212,23 @@ docs/           BRIEF.md, PLAN.md, SETUP.md
 - **anon has no table privileges at all** (revoked), on top of RLS.
 - **PKCE OAuth flow**: tokens never appear in the URL/history; Google returns a one-time code.
 - **Sign out is `scope: 'local'`** (this device only) and clears the TanStack cache.
-- **Local stack trimmed** (realtime, mail, S3, vector, edge runtime, analytics off) to fit in
-  WSL's memory cap. The CLI suggested an experimental "lighter stack"; not adopted (stable
-  over experimental).
+- **Local stack trimmed** (realtime, S3, vector, edge runtime, analytics off) to fit in
+  WSL's memory cap; the mail catcher (Mailpit) is on for dev sign-in. The CLI suggested an
+  experimental "lighter stack"; not adopted (stable over experimental).
+- **Explicit grants per table** (`revoke all` from `authenticated`, then grant exactly what
+  RLS needs): privileges don't depend on the platform's "expose new tables" default, and
+  clients lose TRUNCATE (which ignores RLS). `05_privileges.test.sql` fails for any new table
+  without its own grant block.
+- **`log_wear()` locks the item rows (`FOR UPDATE`, id order) before "already logged
+  today?"**: the check alone misses a concurrent double tap's uncommitted rows; id order
+  avoids deadlocks. Returns `wear_log_id = null` when nothing new was logged.
+- **Local Google sign-in off by default**: `supabase/.env` turns it on with
+  `SUPABASE_AUTH_EXTERNAL_GOOGLE_ENABLED=true` (the CLI maps `SUPABASE_<PATH>` env vars onto
+  config.jsonc). An unset `env()` otherwise left Google "enabled" with a placeholder ID.
+- **Dev sign-in = email magic link, local only**: rendered only when `import.meta.env.DEV`
+  (dead code in production builds); email is enabled only in config.jsonc (local); the hosted
+  project has email off. Magic link (not password) so it uses the same PKCE `/auth/callback`
+  path as Google.
 
 ## Gotchas
 
@@ -222,8 +239,21 @@ docs/           BRIEF.md, PLAN.md, SETUP.md
   error text says so; older docs say root `.env`); commands are local by default and need
   `--remote` for the hosted project; type generation is `gen types --lang typescript` (no
   `--local` flag).
+- **Never run `supabase config push`**: it copies config.jsonc auth settings (email sign-in
+  ON, local URLs) to production. Production auth is configured in the dashboard only.
+- **Run npm scripts from PowerShell** (or any shell whose cwd is `D:\`, uppercase). From Git
+  Bash with a lowercase `d:\` cwd, Vitest loads twice and every suite fails with "failed to
+  find the current suite".
+- Hosted changes (`db push --remote`) need `--yes` or an exported `SUPABASE_YES`; preview
+  with `-- --dry-run` first.
+- Docker Desktop is a per-user install under `%LOCALAPPDATA%\Programs\DockerDesktop\`
+  (data on `D:\DockerData`). Check `docker info` before `db:start`; it is often closed.
+- `db:types` prints "Generated TypeScript is unformatted" on stderr: ignore it (the file is
+  Prettier/ESLint-ignored).
+- Dev magic link: open Mailpit and click the link **in the same browser** as the form (the
+  PKCE verifier is in that browser's localStorage). Mailpit: http://127.0.0.1:54324.
 - `@types/react` 19.3 deprecates `FormEvent`; use `SubmitEvent<HTMLFormElement>`.
-- JS bundle: 94 KB gzip after slice 1, **175 KB gzip after slice 2** (supabase-js, zod; Vite
+- JS bundle: 94 KB gzip after slice 1, **182 KB gzip after slice 2** (supabase-js, zod; Vite
   warns about the 500 KB raw chunk). Slice 8: route-level code splitting, consider
   `zod/mini`; first load matters on Indian mobile data.
 - Supabase free projects pause after 7 days idle; free tier: 500 MB DB, 1 GB storage,

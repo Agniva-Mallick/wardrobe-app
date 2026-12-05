@@ -157,8 +157,9 @@ Each release, **database first, then code** (so the new app never runs on an old
 
 ```sh
 npm run check && npm run db:test
-npm run db:push:prod      # apply new migrations to production
-git push                  # Cloudflare Pages builds and deploys main
+npm run db:push:prod -- --dry-run   # list the migrations production doesn't have yet
+npm run db:push:prod -- --yes       # apply them (hosted changes need --yes)
+git push                            # Cloudflare Pages builds and deploys main
 ```
 
 Production environment variables (`VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY`,
