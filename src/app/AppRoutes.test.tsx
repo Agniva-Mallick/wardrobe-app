@@ -12,7 +12,10 @@ vi.mock('@/lib/supabase/client', () => ({
 const heading = (name: string) => screen.getByRole('heading', { level: 1, name });
 const tab = (name: string) => screen.getByRole('link', { name });
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.unstubAllEnvs();
+});
 
 describe('auth routing', () => {
   it('shows a loading screen while the saved session is restored', () => {
@@ -22,6 +25,17 @@ describe('auth routing', () => {
 
   it('sends signed-out visitors to the sign-in page', () => {
     renderApp('/closet', { auth: authStates.signedOut });
+    expect(screen.getByRole('button', { name: 'Continue with Google' })).toBeTruthy();
+  });
+
+  it('offers the dev email sign-in in dev builds only', () => {
+    renderApp('/sign-in', { auth: authStates.signedOut });
+    expect(screen.getByRole('heading', { name: 'Dev sign-in' })).toBeTruthy();
+    cleanup();
+
+    vi.stubEnv('DEV', false);
+    renderApp('/sign-in', { auth: authStates.signedOut });
+    expect(screen.queryByRole('heading', { name: 'Dev sign-in' })).toBeNull();
     expect(screen.getByRole('button', { name: 'Continue with Google' })).toBeTruthy();
   });
 

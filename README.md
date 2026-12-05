@@ -16,8 +16,10 @@ Supabase (Postgres, Auth, Storage, Row Level Security), Cloudflare Pages.
 - **Git**
 - **Docker Desktop** (WSL 2 backend on Windows) for the local Supabase stack. Install steps:
   [docs/SETUP.md §1](docs/SETUP.md#1-docker-desktop-windows-11-wsl-2-backend).
-- A **Google OAuth client** for sign-in ([docs/SETUP.md §4](docs/SETUP.md#4-google-cloud-oauth-client)).
-  Its redirect URIs must include `http://127.0.0.1:54321/auth/v1/callback` for local dev.
+- Optional for local dev: a **Google OAuth client**
+  ([docs/SETUP.md §4](docs/SETUP.md#4-google-cloud-oauth-client)). Without it you sign in
+  locally with the dev email form. Its redirect URIs must include
+  `http://127.0.0.1:54321/auth/v1/callback` for local dev.
 
 The Supabase CLI is a dev dependency (`npm run db:*` scripts or `npx supabase …`); no global
 install.
@@ -33,8 +35,9 @@ cd wardrobe-app
 npm install
 ```
 
-1. **Google credentials for the local stack:** copy `supabase/.env.example` to
-   `supabase/.env` and fill in the Client ID and secret. (`copy` on Windows, `cp` elsewhere.)
+1. **Google sign-in for the local stack (optional):** copy `supabase/.env.example` to
+   `supabase/.env` and fill in the Client ID and secret (`copy` on Windows, `cp` elsewhere).
+   Without this file, local Google sign-in is off and you use the dev email sign-in (step 4).
 2. **Start Docker Desktop**, then the local stack (the first run downloads a few GB):
    ```sh
    npm run db:start
@@ -47,9 +50,18 @@ npm install
    npm run dev
    ```
    Open **http://localhost:5173** (use `localhost`, not `127.0.0.1`: sign-in sessions are
-   stored per origin). Sign in with Google, then complete onboarding.
+   stored per origin). Sign in with Google, or with the **Dev sign-in** box below it: type
+   any email (e.g. `asha@test.local`), press _Send magic link_, open the local mail catcher
+   at http://127.0.0.1:54324 **in the same browser** and click the link in the email. Then
+   complete onboarding. A different email gives you a second test user.
 5. Local database UI (Supabase Studio): http://127.0.0.1:54323.
 6. When you're done: `npm run db:stop`, then quit Docker Desktop to free memory.
+
+The dev sign-in exists only in `npm run dev`: Vite replaces `import.meta.env.DEV` with
+`false` in production builds, so the form is dropped from the bundle, and the hosted project
+has email sign-in switched off. Email sign-in is enabled in `supabase/config.jsonc`, which
+configures the **local** stack only; never run `supabase config push` (it would copy these
+local auth settings to production).
 
 For the mobile layout, use Chrome DevTools' device toolbar (Ctrl+Shift+M).
 
@@ -91,7 +103,7 @@ them.
 | File            | Read by      | Contains                                      | Committed? |
 | --------------- | ------------ | --------------------------------------------- | ---------- |
 | `.env.local`    | Vite (app)   | `VITE_SUPABASE_URL`, publishable key (public) | No         |
-| `supabase/.env` | Supabase CLI | Google OAuth Client ID + secret (local stack) | No         |
+| `supabase/.env` | Supabase CLI | Optional: Google OAuth for the local stack    | No         |
 | `*.example`     | humans       | Templates for the two files above             | Yes        |
 
 Never put a secret in a `VITE_*` variable or a root `.env*` file: Vite can bundle those

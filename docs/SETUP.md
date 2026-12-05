@@ -86,9 +86,10 @@ Where the Client ID/secret go:
 
 - Hosted: Supabase dashboard → Google provider (step 3.3).
 - Local: copy `supabase/.env.example` to **`supabase/.env`** (gitignored) and fill in
-  `SUPABASE_AUTH_EXTERNAL_GOOGLE_CLIENT_ID` and `SUPABASE_AUTH_EXTERNAL_GOOGLE_SECRET`.
-  Not the root `.env`: Supabase CLI 3.x reads `supabase/.env`, and Vite reads root `.env*`
-  files.
+  `SUPABASE_AUTH_EXTERNAL_GOOGLE_CLIENT_ID` and `SUPABASE_AUTH_EXTERNAL_GOOGLE_SECRET`
+  (keep `SUPABASE_AUTH_EXTERNAL_GOOGLE_ENABLED=true`: local Google sign-in is off without
+  it). Then `npm run db:stop` and `npm run db:start`. Not the root `.env`: Supabase CLI 3.x
+  reads `supabase/.env`, and Vite reads root `.env*` files.
 
 ## 5. Cloudflare Pages
 

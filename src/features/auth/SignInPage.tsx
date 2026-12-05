@@ -4,6 +4,7 @@ import { brand } from '@/app/brand';
 import { Button } from '@/components/ui/Button';
 import { supabase } from '@/lib/supabase/client';
 import { useAuth } from './authContext';
+import { DevSignInForm } from './DevSignInForm';
 import { GoogleLogo } from './GoogleLogo';
 
 export function SignInPage() {
@@ -58,6 +59,10 @@ export function SignInPage() {
       <p className="mt-6 text-xs text-stone-500">
         We only use your name and email address from Google. Your photos stay private to you.
       </p>
+
+      {/* Vite replaces import.meta.env.DEV with `false` in `npm run build`, so the bundler
+          drops this branch and the DevSignInForm module with it. */}
+      {import.meta.env.DEV ? <DevSignInForm /> : null}
     </main>
   );
 }

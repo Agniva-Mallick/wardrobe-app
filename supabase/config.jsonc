@@ -99,8 +99,8 @@
     // },
   },
 
-  // Disabled services below (realtime, local_smtp, s3, vector, edge_runtime, analytics) aren't
-  // used yet; turning them off saves several containers' worth of RAM in WSL.
+  // Disabled services below (realtime, s3, vector, edge_runtime, analytics) aren't used yet;
+  // turning them off saves several containers' worth of RAM in WSL.
   "realtime": {
     "enabled": false,
     // Bind realtime via either IPv4 or IPv6. (default: IPv4)
@@ -121,8 +121,9 @@
 
   // Email testing server. Emails sent with the local dev setup are not actually sent - rather, they
   // are monitored, and you can view the emails that would have been sent from the web interface.
+  // On for the dev magic-link sign-in: open http://127.0.0.1:54324 to read the emails.
   "local_smtp": {
-    "enabled": false,
+    "enabled": true,
     // Port to use for the email testing server web interface.
     "port": 54324,
     // Uncomment to expose additional ports for testing user applications that send emails.
@@ -258,8 +259,11 @@
     "email": {
       // Allow/disallow the email provider. When false, users can't sign up or sign in with email.
       // To block new signups only, set enable_signup = false under [auth] instead.
-      // Off: Google is the only sign-in method (same as production).
-      "enabled": false,
+      // LOCAL ONLY: on for the dev magic-link form (src/features/auth/DevSignInForm.tsx, only in
+      // `npm run dev` builds). Emails land in the local mail catcher (local_smtp below), never
+      // in a real inbox. Production has email sign-in OFF in the dashboard (Google only); this
+      // file never reaches production unless someone runs `supabase config push`. Don't.
+      "enabled": true,
       // If enabled, a user will be required to confirm any email change on both the old, and new email
       // addresses. If disabled, only the new email is required to confirm.
       "double_confirm_changes": true,
@@ -385,12 +389,14 @@
     // `discord`, `facebook`, `github`, `gitlab`, `google`, `keycloak`, `linkedin_oidc`, `notion`, `twitch`,
     // `twitter`, `x`, `slack_oidc`, `spotify`, `workos`, `zoom`.
     "external": {
-      // Local Google sign-in. Values come from supabase/.env (gitignored; copy
-      // supabase/.env.example). The Google OAuth client must list
-      // http://127.0.0.1:54321/auth/v1/callback as an authorized redirect URI.
-      // Production's Google provider is configured in the Supabase dashboard, not here.
+      // Local Google sign-in. OFF by default so the stack starts without credentials (use the
+      // dev email sign-in instead). supabase/.env (gitignored; copy supabase/.env.example)
+      // turns it on: the CLI maps any SUPABASE_<PATH> variable onto this file, so
+      // SUPABASE_AUTH_EXTERNAL_GOOGLE_ENABLED=true overrides "enabled" below.
+      // The Google OAuth client must list http://127.0.0.1:54321/auth/v1/callback as an
+      // authorized redirect URI. Production's Google provider is set in the Supabase dashboard.
       "google": {
-        "enabled": true,
+        "enabled": false,
         "client_id": "env(SUPABASE_AUTH_EXTERNAL_GOOGLE_CLIENT_ID)",
         // DO NOT commit your OAuth provider secret to git. Use environment variable substitution instead:
         "secret": "env(SUPABASE_AUTH_EXTERNAL_GOOGLE_SECRET)",
