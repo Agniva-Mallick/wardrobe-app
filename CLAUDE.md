@@ -13,8 +13,10 @@ and young professionals, any gender.
 ## Current status
 
 **Phase 1: slice 1 done (2026-11-25). Slice 2 IN PROGRESS: all local work done and verified
-(2026-12-05); left: hosted DB push, Google OAuth, GitHub push, Cloudflare deploy, phone check.**
+(2026-12-05); pushed to GitHub (2026-12-11); left: hosted DB push, Google OAuth, Cloudflare
+deploy, phone check.**
 
+GitHub: https://github.com/Agniva-Mallick/wardrobe-app (`origin`, `main` tracks `origin/main`).
 Hosted Supabase project: ref `wglleuorlfycunodqoxn` (https://wglleuorlfycunodqoxn.supabase.co),
 Mumbai, email sign-in OFF. The owner has its publishable key (needed for Cloudflare).
 
@@ -52,7 +54,7 @@ Remaining slice 2 steps, in order:
    `SUPABASE_YES`).
 3. Google OAuth client (SETUP.md §4) → paste ID/secret into the hosted dashboard (§3.3) and
    into local `supabase/.env` → `db:stop`/`db:start` → test "Continue with Google" locally.
-4. GitHub repo (SETUP.md §2) → `git remote add origin <url>` → `git push -u origin main`.
+4. ~~GitHub push~~ done 2026-12-11.
 5. Cloudflare Pages (SETUP.md §5): `VITE_SUPABASE_URL=https://wglleuorlfycunodqoxn.supabase.co`,
    publishable key, `NODE_VERSION=24` → then Supabase URL config (§3.4) and Google JS origin.
 6. On the phone: install the PWA, sign in, onboarding; two-account RLS check on the deployed
