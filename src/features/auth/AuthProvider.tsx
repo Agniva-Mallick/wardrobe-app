@@ -1,5 +1,6 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState, type ReactNode } from 'react';
+import { forgetShownScreens } from '@/features/today/shownLog';
 import { forgetCachedPhotos } from '@/lib/photos/photoUrls';
 import { supabase } from '@/lib/supabase/client';
 import { AuthContext, type AuthState } from './authContext';
@@ -22,6 +23,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       if (event === 'SIGNED_OUT') {
         queryClient.clear();
         void forgetCachedPhotos();
+        forgetShownScreens();
       }
     });
 

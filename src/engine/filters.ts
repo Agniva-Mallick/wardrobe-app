@@ -58,7 +58,8 @@ export function ruleBreaks(item: EngineItem, ctx: FilterContext): RelaxStep[] | 
       ctx.weather.rainLikely &&
       item.fabric !== null &&
       CFG.weather.rainAvoidHard.includes(item.fabric);
-    if (tooWarm || rainHates) breaks.push('weather');
+    const tooBare = ctx.weather.cold && CFG.weather.coldAvoidHard.includes(item.subcategory);
+    if (tooWarm || rainHates || tooBare) breaks.push('weather');
   }
   return breaks;
 }

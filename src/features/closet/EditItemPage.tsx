@@ -81,7 +81,7 @@ function EditItemForm({ item }: { item: Item }) {
             {detectedDiffers ? (
               <Button
                 variant="ghost"
-                className="min-h-11 px-3 text-sm"
+                size="sm"
                 onClick={() => {
                   form.update('colors', detected);
                 }}

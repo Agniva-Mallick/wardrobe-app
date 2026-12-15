@@ -142,6 +142,24 @@ describe('suggestOutfits', () => {
     );
   });
 
+  it('picks trousers over shorts when it is cold, and explains when only shorts are clean', () => {
+    const base = [
+      makeItem('t_shirt', ['white']),
+      makeItem('sneakers', ['white']),
+      makeItem('sweater', ['grey'], { fabric: 'wool' }),
+    ];
+    const shorts = makeItem('shorts', ['navy'], { id: 'shorts' });
+    const jeans = makeItem('jeans', ['denim'], { id: 'jeans' });
+
+    const both = run([...base, shorts, jeans], { weather: COLD });
+    expect(both.relaxed).toEqual([]);
+    expect(both.suggestions.flatMap((s) => s.pieces.map((p) => p.item.id))).not.toContain('shorts');
+
+    const onlyShorts = run([...base, shorts], { weather: COLD });
+    expect(onlyShorts.relaxed).toEqual(['weather']);
+    expect(onlyShorts.note).toBe("It'll be 11°C, but nothing longer than shorts is clean.");
+  });
+
   it('adds a warm layer when it is cold', () => {
     const closet = [
       makeItem('t_shirt', ['white']),

@@ -201,6 +201,40 @@ export function usePatchItem() {
 }
 
 /**
+ * The same change for many items in one request (laundry: "back from wash", "send to laundry").
+ * Optimistic like `usePatchItem`; on failure the closet is refetched.
+ */
+export function usePatchItems() {
+  const userId = useSession().user.id;
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ ids, patch }: { ids: readonly string[]; patch: ItemPatch }) => {
+      if (ids.length === 0) return [];
+      const { data, error } = await supabase
+        .from('items')
+        .update(patch)
+        .in('id', [...ids])
+        .select();
+      if (error) throw error;
+      return data;
+    },
+    onMutate: async ({ ids, patch }) => {
+      await queryClient.cancelQueries({ queryKey: itemKeys.all(userId) });
+      const changed = new Set(ids);
+      queryClient.setQueryData<Item[]>(itemKeys.all(userId), (items) =>
+        items?.map((item) => (changed.has(item.id) ? { ...item, ...patch } : item)),
+      );
+    },
+    onSuccess: (updated) => {
+      for (const item of updated) replaceInCache(queryClient, userId, item);
+    },
+    onError: () => {
+      void queryClient.invalidateQueries({ queryKey: itemKeys.all(userId) });
+    },
+  });
+}
+
+/**
  * "Delete" = archive (wear history stays consistent), but the photos are deleted for real.
  * Files go FIRST: if that fails nothing has changed and the user can retry; if the row update
  * then fails, the item is still listed (as a colour tile) and a retry finishes the job. Either

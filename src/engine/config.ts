@@ -173,6 +173,8 @@ export const ENGINE_CONFIG = {
     /** Below this, an outfit needs something warm on top (warmth ≥ 2). */
     coldC: 18,
     coldMinWarmth: 2,
+    /** Hard rule when cold: bare legs. A sweater over shorts at 12°C is not an outfit. */
+    coldAvoidHard: ['shorts'] satisfies SubcategoryId[] as readonly string[],
     /** Hard rule: no suede at or above this chance of rain. */
     rainHardPercent: 60,
     rainSoftPercent: 40,

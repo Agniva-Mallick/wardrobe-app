@@ -13,8 +13,8 @@ and young professionals, any gender.
 ## Current status
 
 **Phase 1: slice 1 done (2026-11-25). Slice 2 done LOCALLY (2026-12-05, pushed 2026-12-11);
-its deploy steps are still open (below). Slices 3 (closet), 4 (bulk add) and 5 (outfit engine)
-done and verified locally (2026-12-15). Next: slice 6 (Today screen).**
+its deploy steps are still open (below). Slices 3 (closet), 4 (bulk add), 5 (outfit engine)
+and 6 (Today) done and verified locally (2026-12-15). Next: slice 7 (Plan).**
 
 GitHub: https://github.com/Agniva-Mallick/wardrobe-app (`origin`, `main` tracks `origin/main`).
 Hosted Supabase project: ref `wglleuorlfycunodqoxn` (https://wglleuorlfycunodqoxn.supabase.co),
@@ -111,26 +111,66 @@ Slice 5 done (outfit engine, `src/engine/`, pure TS; demo closets), 111 engine t
 - Tests: 249 Vitest in total. Bundle 205 KB gzip (+4 KB: demo data and panel; the engine
   itself ships with slice 6).
 
-Slice 6 checklist (Today, PLAN.md slice table + changes 7, 13, 14):
+Slice 6 done (Today, `/today` + `/today/log`), headless Chrome on the local stack at 360px:
+23/23 checks (+ the slice 5 demo check 8/8 again):
 
-1. `WeatherProvider` interface in `src/lib/weather/` + Open-Meteo forecast (hourly temp /
-   apparent temp, humidity, precipitation probability; free, no key) → `summariseWeather`
-   with `rulesFor(occasion).hours`; weather card with the Open-Meteo attribution line; no
-   forecast (offline, > 16 days) = `weather: null` (the engine handles it).
-2. Today page: occasion picker (default `profile.default_occasion`), weather card, 3 outfit
-   cards (pieces with photos/colour tiles, reasons, relaxation `note`, `missing`), Shuffle
-   (new seed + shown keys). Engine input: `toEngineItem` on the items cache, wear history from
-   `wear_logs` + `wear_log_items` (last ~60 days), likes/skips from `suggestion_events`.
-3. Log every shown outfit to `suggestion_events` (`request_id` per screen of 3, rank, score,
-   `features`, `engine_version`, `source: 'today'`, action `shown`); Wore it / 👍 / Skip
-   update `action`/`acted_at`. Decide: skip logging outfits that contain demo items
-   (training data should be real clothes).
-4. "Wore it" → `log_wear()` RPC (once per day) → optimistic cache update → wash prompt for
-   `due_for_wash` items (washable slots only). "Log what I wore" = multi-select of clean items.
-5. Laundry flow (PLAN change 13): "Back from wash" sends `needsIroning` subcategories to
-   `at_ironing`, the rest to `clean`; istri → clean.
-6. Required tests: Today with a fake engine input (relaxation note shown), log_wear call,
-   suggestion_events rows. Check by hand with a demo closet in the browser.
+- Weather: `WeatherProvider` (`src/lib/weather/types.ts`) + `openMeteoForecast` (hourly air
+  and feels-like temperature, humidity, rain chance for one local day; coordinates rounded to
+  2 decimals; HTTP 400 = no forecast for that day → null). The swap point is `weatherProvider`
+  in `features/today/api.ts`; the card shows the provider's attribution link. The engine gets
+  FEELS-LIKE temps for the occasion's hours; the card shows air temps (+ "feels like" when
+  ≥ 2° hotter). 6 s timeout, 1 retry; no forecast = "No forecast right now…" and suggestions
+  without weather (checked by blocking Open-Meteo in the browser).
+- Today: occasion `<select>` (grouped, in the URL `?occasion=`), weather card, "Logged today"
+  line, relaxation note, 3 outfit cards (photo/colour tiles linking to the item, reasons,
+  Wore it / Like / Skip), Shuffle (round + 1, shown keys excluded), "Log what I wore",
+  laundry card. Empty closet: engine's "Add some clothes…" + demo buttons (loading one fills
+  the screen at once).
+- The screen is a SNAPSHOT (`useTodayScreen`): built once all data has settled, rebuilt only
+  for a new occasion/Shuffle/visit, so "Wore it" doesn't make the outfit vanish. Seed =
+  hash(date|occasion) + round, so a revisit shows the same screen.
+- `suggestion_events`: one insert of up to 3 rows per new screen (shared `request_id`, rank,
+  score, features, weather, `engine_version`, `source: 'today'`; action defaults to `shown`).
+  Logged once per screen per day (`shownLog.ts`, localStorage, cleared on sign-out): a reload
+  inserted nothing new (checked). Like/Skip/Wore it update `action` + `acted_at`; un-Like
+  sets `shown` + null. **Outfits with a demo item are not logged** (decided: training data
+  must be real clothes).
+- Wore it → `log_wear()` (optimistic counters/`last_worn_on`) → "Logged for today" + wash
+  prompt for due WASHABLE pieces → "Send to laundry" (bulk `usePatchItems`, resets the wash
+  counter). "Log what I wore" (`/today/log`): clean items by slot, Today/Yesterday, occasion.
+- Laundry card: "Back from wash" (all ticked, untick what's still out) → `needsIroning` types
+  to `at_ironing`, the rest to `clean`; "Back from istri" → `clean`.
+- Engine change found in the browser: **no shorts when it's cold** (`weather.coldAvoidHard`,
+  a weather rule, so relaxed last, with its own note).
+- UI fix found in the browser: `Button`/`ButtonLink` got `size` (`md`/`sm`) and `danger` /
+  `danger-ghost` variants; className overrides like `px-3` never applied (see Gotchas). The
+  item page's ghost "Delete" was grey instead of red because of it.
+- Tests: 279 Vitest (forecast parsing, Today helpers, shown-log de-duplication, Today page:
+  3 logged rows, relaxation note, `log_wear` call + `worn` update + wash prompt, Like/Skip,
+  demo outfits not logged, Shuffle = new request, no forecast, laundry split; log page).
+  No migrations (pgTAP unchanged, 74). Bundle **220 KB gzip** (+15 KB: engine + Today).
+
+Slice 7 checklist (Plan, PLAN.md slice table + change 14):
+
+1. Plan tab: date (today … any future day) + occasion (+ optional title) → 3 suggestions for
+   that DATE (engine `date` = event date) with the same cards as Today (reuse `OutfitCard`
+   minus Wore it; factor out what's shared). Save one → plan.
+2. Weather for the date: ≤ 16 days ahead = `useForecast(place, date)`; beyond = PLAN change
+   14: same dates last year from Open-Meteo's archive API (`archive-api.open-meteo.com`),
+   labelled "Typical weather". The archive has no rain chance: derive it (e.g. share of
+   window hours with precipitation ≥ 0.1 mm). Add it to `WeatherProvider` (e.g.
+   `typicalDay()`), attribution unchanged.
+3. Saving = `outfits` (source `planned`, occasion) + `outfit_items` (role = slot) +
+   `planned_events` (event_date, occasion, title, outfit_id). Decide: a `save_plan()` SQL
+   function (one transaction, pgTAP test, `security invoker`) vs 3 client inserts (an orphan
+   outfit on failure). Log shown plans to `suggestion_events` with `source: 'plan'` and
+   `target_date` = event date; saving = action `liked`.
+4. Upcoming list (event_date ≥ today, soonest first) with the outfit's pieces; delete a plan;
+   past plans drop off. Warn when a planned piece is not clean any more (in laundry, lent).
+5. Reserved-item penalty: items in plans within the next 2 days → `reservedItemIds` in
+   Today's engine input (config `reservedFactor` 0.6 exists). Today shows a planned event for
+   today at the top ("Planned: Sangeet") with Wore it.
+6. Tests: plan save, typical-weather mapping, reserved penalty on Today, upcoming list.
 
 ## Hard constraints
 
@@ -210,7 +250,8 @@ src/
                 attributes, automatic item names, seeded random (mulberry32)
   engine/       pure TS outfit engine: config, occasion rules, filters, scoring, reasons,
                 suggest(); demo/ = demo closets + `engine:demo` script
-  lib/          adapters: env.ts, supabase/ (client, generated types), weather/ (geocoder),
+  lib/          adapters: env.ts, supabase/ (client, generated types), weather/ (geocoder,
+                forecast; WeatherProvider),
                 photos/ (processing, colour detection, PhotoStore, signed-URL cache)
   test/         fakes (session, profile, item, query builder), supabaseMock, renderApp
   styles/       index.css (Tailwind + design tokens)
@@ -363,6 +404,25 @@ docs/           BRIEF.md, PLAN.md, SETUP.md
   types: engine/domain stay pure, and a real row matches structurally.
 - **Demo items are hard-deleted, not archived**: they aren't the user's clothes, and every
   load/clear would leave 34 archived rows. Their wear-log rows go with them (FK cascade).
+- **Today is a snapshot, not a live view**: the engine runs when the data has settled and
+  again only for a new occasion/Shuffle/visit. A live view would replace the outfit you just
+  tapped "Wore it" on (its items' `last_worn_on` changes). Empty results do follow the closet.
+- **Wait for weather/history/likes before the first run** (forecast timeout 6 s): a screen
+  that changed a second later would be logged twice and confuse the user.
+- **Same day + occasion + round = same seed**, and `shownLog` remembers logged screens per day
+  in localStorage: switching tabs or reopening the app doesn't add duplicate `shown` rows.
+- **Outfits with demo items are not logged**: training data must describe real clothes and
+  real choices; demo items are deleted later anyway.
+- **The engine gets feels-like temperatures; the card shows air temperature**: humid 33°C
+  feels like 40°C, which is what decides silk vs cotton; people know the air number.
+- **Forecast coordinates rounded to 2 decimals (~1 km)**: the profile holds a city centre
+  anyway; identical URLs for a city, nothing more precise than needed leaves the phone.
+- **No shorts when it's cold** (`coldAvoidHard`): a sweater over shorts at 12°C showed up in
+  the browser check. A weather rule, so it is relaxed last and explained.
+- **Wash prompt only for washable slots**: footwear/accessories store a placeholder limit of
+  50 and are never "due for a wash", whatever the database computes.
+- **Button `size`/`variant` props instead of className overrides**: Tailwind orders its CSS
+  by utility, not by class order, so `px-3` next to the built-in `px-5` silently loses.
 
 ## Gotchas
 
@@ -388,8 +448,8 @@ docs/           BRIEF.md, PLAN.md, SETUP.md
   PKCE verifier is in that browser's localStorage). Mailpit: http://127.0.0.1:54324.
 - `@types/react` 19.3 deprecates `FormEvent`; use `SubmitEvent<HTMLFormElement>`.
 - JS bundle: 94 KB gzip after slice 1, 182 KB after slice 2, 196 KB after slice 3, 201 KB
-  after slice 4, **205 KB after slice 5** (+ 3.9 KB gzip photo worker chunk, loaded only by
-  bulk add)
+  after slice 4, 205 KB after slice 5, **220 KB after slice 6** (+ 3.9 KB gzip photo worker
+  chunk, loaded only by bulk add)
   (supabase-js, zod; Vite warns about the 500 KB raw chunk). Slice 8: route-level code splitting, consider
   `zod/mini`; first load matters on Indian mobile data.
 - Supabase free projects pause after 7 days idle; free tier: 500 MB DB, 1 GB storage,
@@ -410,6 +470,14 @@ docs/           BRIEF.md, PLAN.md, SETUP.md
 - Supabase image transformations are paid → thumbnails are made on the client.
 - `engine:demo` runs `tsx --tsconfig tsconfig.app.json`: the root tsconfig only has project
   references, so without the flag tsx doesn't see the `@/` path alias.
+- **Tailwind: a className can't override a utility for the same property** (`px-3` vs a
+  built-in `px-5`, `text-red-700` vs `text-stone-700`): the stylesheet order decides, not the
+  order in `class`. Add a prop to the component (`Button size="sm"`, `variant="danger"`).
+- React Router renders navigations in a transition: right after a link click the URL has
+  changed but the old page is still on screen. Browser scripts must wait for the new page's
+  heading, not for `location.pathname`.
+- In `npm run dev` the forecast is requested twice per page load (React StrictMode mounts
+  twice; TanStack cancels the first request, shown as `ERR_ABORTED`). Production: once.
 - `as const` config objects make values literal types: a boolean switch needs
   `true as boolean`, or ESLint reports "unnecessary conditional" where it's read.
 - PowerShell 5.1 splits a native command's argument at embedded double quotes, so

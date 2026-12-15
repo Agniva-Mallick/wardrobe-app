@@ -93,7 +93,8 @@ function ItemDetails({ item }: { item: Item }) {
             ) : null}
             <div className="mt-3 flex gap-3">
               <Button
-                className="flex-1 bg-red-700 hover:bg-red-800"
+                variant="danger"
+                className="flex-1"
                 loading={archive.isPending}
                 onClick={() => {
                   archive.mutate(item, { onSuccess: goBack });
@@ -115,9 +116,8 @@ function ItemDetails({ item }: { item: Item }) {
           </div>
         ) : (
           <Button
-            variant="ghost"
+            variant="danger-ghost"
             fullWidth
-            className="text-red-700 hover:bg-red-50"
             onClick={() => {
               setConfirmingDelete(true);
             }}

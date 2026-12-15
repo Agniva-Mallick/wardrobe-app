@@ -1,4 +1,4 @@
-import { SLOTS, type SlotId } from '@/domain/categories';
+import { SLOTS, subcategoryLabel, type SlotId } from '@/domain/categories';
 import { colorLabel } from '@/domain/colors';
 import { fabricLabel, styleFamilyLabel } from '@/domain/itemAttributes';
 import type { HarmonyResult } from './colourHarmony';
@@ -210,6 +210,13 @@ function stepNote(step: RelaxStep, { rules, weather, ctx, pieces }: NoteContext)
       const items = pieces.map((piece) => piece.item);
       if (ctx.weather.cold && !items.some(isWarmUpperPiece)) {
         return `It'll be ${String(Math.round(weather.minC))}°C and there's no clean warm layer that fits, so take one along if you can.`;
+      }
+      if (
+        breaking &&
+        ctx.weather.cold &&
+        CFG.weather.coldAvoidHard.includes(breaking.subcategory)
+      ) {
+        return `It'll be ${String(Math.round(weather.minC))}°C, but nothing longer than ${lower(subcategoryLabel(breaking.subcategory))} is clean.`;
       }
       if (breaking?.warmth !== undefined && breaking.warmth >= 3 && ctx.weather.scorching) {
         return `It'll be ${String(Math.round(weather.maxC))}°C, but nothing lighter fits, so this includes a warm piece.`;

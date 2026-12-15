@@ -111,6 +111,15 @@ As built (slice 5, 2026-12-15), additions found by reviewing the demo output:
 - **Interview** = western formals first (range 3–4); ethnic only via relaxation.
 - Colour harmony uses the artist's (RYB) colour wheel for complementary/analogous pairs.
 
+As built (slice 6, 2026-12-15):
+
+- **No shorts when it's cold** (feels-like below 18°C): a weather rule, relaxed last.
+- The engine reads **feels-like** temperatures for the occasion's hours; the card shows air
+  temperature and "feels like" when it's hotter.
+- Suggestions containing a **demo item are not logged** to `suggestion_events`.
+- A Today screen is logged once per day (same date + occasion + outfits = same screen).
+- "Log what I wore" can log today or yesterday.
+
 ## Slices
 
 | #   | Slice                                                                                                                                                                                                       |

@@ -33,7 +33,7 @@ export function ClosetPage() {
   };
 
   const addButton = (
-    <ButtonLink to="/closet/new" className="min-h-11 px-4">
+    <ButtonLink to="/closet/new" size="sm">
       <Plus aria-hidden className="size-5" />
       Add
     </ButtonLink>

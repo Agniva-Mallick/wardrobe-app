@@ -45,7 +45,7 @@ export function DemoClosetPanel({ className = '' }: { className?: string }) {
               <p className="text-sm font-medium text-red-900">Remove all {demoCount} demo items?</p>
               <div className="mt-2 grid grid-cols-2 gap-2">
                 <Button
-                  className="bg-red-700 hover:bg-red-800"
+                  variant="danger"
                   loading={clear.isPending}
                   onClick={() => {
                     clear.mutate(undefined, {
