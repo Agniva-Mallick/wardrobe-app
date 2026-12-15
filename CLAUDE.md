@@ -12,54 +12,69 @@ and young professionals, any gender.
 
 ## Current status
 
-**Phase 1: slice 1 done (2026-11-25). Slice 2 IN PROGRESS: all local work done and verified
-(2026-12-05); pushed to GitHub (2026-12-11); left: hosted DB push, Google OAuth, Cloudflare
-deploy, phone check.**
+**Phase 1: slice 1 done (2026-11-25). Slice 2 done LOCALLY (2026-12-05, pushed 2026-12-11);
+its deploy steps are still open (below). Slice 3 (closet) done and verified locally
+(2026-12-15). Next: slice 4 (bulk add).**
 
 GitHub: https://github.com/Agniva-Mallick/wardrobe-app (`origin`, `main` tracks `origin/main`).
 Hosted Supabase project: ref `wglleuorlfycunodqoxn` (https://wglleuorlfycunodqoxn.supabase.co),
 Mumbai, email sign-in OFF. The owner has its publishable key (needed for Cloudflare).
 
-Slice 2 done (verified on the real local stack, Docker Desktop 29.10 / Postgres 17):
+Slice 2 (local): migrations (schema, CHECKs, composite FKs, RLS, private `closet` bucket,
+sign-up trigger, `log_wear()` + once-per-day fix, explicit grants), 74 pgTAP assertions,
+local stack without Google, dev magic-link sign-in (DEV builds only), generated DB types,
+auth/onboarding/profile UI. Details in git history (`feat(slice-2)` commits).
 
-- Migrations: schema + CHECKs + composite FKs, RLS on every table, private `closet` bucket +
-  storage policies, sign-up trigger + backfill, `log_wear()`, plus two fixes:
-  `explicit_grants` (revoke all from `authenticated`, grant back exactly what RLS needs) and
-  `log_wear_once_per_day` (skips items already logged that day; `FOR UPDATE` lock so two
-  concurrent taps can't both count, proven with two racing psql sessions: 1 vs 2 without it).
-- pgTAP: 5 files, **74 assertions, all pass** (`npm run db:test`). The new 03/05 tests were
-  checked to fail against a sabotaged DB (old `log_wear`, `grant all` on items).
-- Local stack starts **without Google**: `supabase/.env` with
-  `SUPABASE_AUTH_EXTERNAL_GOOGLE_ENABLED=true` + ID/secret turns it on (checked via GoTrue
-  `/auth/v1/settings`: google=false without the file, true with it).
-- **Dev sign-in** (local only): email magic link via Mailpit at http://127.0.0.1:54324,
-  form in `src/features/auth/DevSignInForm.tsx`, rendered only when `import.meta.env.DEV`.
-  The production build is byte-identical to one without the form (except a folded `null`).
-  Full PKCE flow checked via the API (otp → Mailpit → /auth/callback?code → session → profile).
-- `database.types.ts` is now real `npm run db:types` output; `npm run check` green (29 Vitest).
-- `.env.local` exists with the local URL + publishable key.
-- `public/_headers` for Cloudflare: not verifiable until deployed (check response headers).
-- Frontend: env validation, Supabase client (PKCE), auth provider, sign-in + callback pages,
-  `RequireAuth`/`RequireProfile`, onboarding + profile edit (name, city via Open-Meteo
-  geocoder, usual day), sign out.
+Slice 3 done (closet), verified on the local stack with headless Chrome (27/27 end-to-end
+checks + 5/5 service-worker checks, scripts were scratch files, not committed):
 
-Remaining slice 2 steps, in order:
+- Domain (pure TS): taxonomy (6 slots, 50 subcategories with defaults, `panjabi` alias),
+  21 colours + CIELAB/CIEDE2000 matching, patterns, fabrics, statuses, automatic item names.
+- Photo pipeline on the phone (`src/lib/photos/`): EXIF-aware decode → 800px WebP q0.75 +
+  256px thumb (JPEG fallback) → colour detection (border = background, centre-weighted
+  k-means in Lab). Verified: a photo with GPS + Orientation 6 is stored upright with **no
+  EXIF at all**.
+- Storage: immutable versioned paths `{uid}/{itemId}-{v}.webp`; upload first, then insert;
+  replace photo = new paths + old files deleted; delete = files removed, row archived.
+- Signed URLs batched (a 6-item grid = 1 request) and reused until 5 min before expiry;
+  service worker caches photos with the token stripped: a reload with new tokens downloads
+  **0** photos (checked against the storage server's request log); sign-out clears the cache.
+- UI: closet grid (3 columns) + search + slot/status chips + style/colour filters in the URL,
+  add (camera / gallery / no photo, background tip, "Save and add another"), tagging form
+  (type + colour required, defaults pre-filled, "Fine-tune" section), item detail (one-tap
+  status, lent-to name, favourite, facts, edit, delete with confirmation), edit + replace
+  photo.
+- **Average bytes per item: ~70 KB** (full 800px ≈ 57 KB + thumb ≈ 10.5 KB; 5 real photos,
+  33–136 KB each, originals 0.5–15 MB). 100 items ≈ 6.6 MB of the 1 GB storage; a 100-item
+  grid ≈ 1 MB of thumbnails, downloaded once. Busy textures (zari sari close-up) are the
+  largest. Processing took 0.1–0.3 s per photo in desktop Chrome (phones will be slower).
+- Tests: 114 Vitest (domain, photos, filters, draft, closet pages), 74 pgTAP. Bundle
+  196 KB gzip.
 
-1. Owner: browser check with dev sign-in → onboarding → edit profile → sign out (if not
-   reported done yet).
-2. Hosted DB: owner runs `npx supabase login` and
+Open from slice 2 (owner steps, in order; do these before or alongside slice 4):
+
+1. Hosted DB: owner runs `npx supabase login` and
    `npx supabase link --project-ref wglleuorlfycunodqoxn` (types the DB password). Then
    `npm run db:push:prod -- --dry-run`, `npm run db:push:prod -- --yes`, and confirm with
-   `npx supabase migration list --remote` (hosted changes need `--yes` or an exported
-   `SUPABASE_YES`).
-3. Google OAuth client (SETUP.md §4) → paste ID/secret into the hosted dashboard (§3.3) and
+   `npx supabase migration list --remote`. (Slice 3 added no migrations.)
+2. Google OAuth client (SETUP.md §4) → paste ID/secret into the hosted dashboard (§3.3) and
    into local `supabase/.env` → `db:stop`/`db:start` → test "Continue with Google" locally.
-4. ~~GitHub push~~ done 2026-12-11.
-5. Cloudflare Pages (SETUP.md §5): `VITE_SUPABASE_URL=https://wglleuorlfycunodqoxn.supabase.co`,
+3. Cloudflare Pages (SETUP.md §5): `VITE_SUPABASE_URL=https://wglleuorlfycunodqoxn.supabase.co`,
    publishable key, `NODE_VERSION=24` → then Supabase URL config (§3.4) and Google JS origin.
-6. On the phone: install the PWA, sign in, onboarding; two-account RLS check on the deployed
-   app; check `_headers` in DevTools.
-7. Update README/this section; next is slice 3 (closet).
+4. On the phone: install the PWA, sign in, onboarding, add an item with the camera; two-account
+   RLS check on the deployed app; check `_headers` and photo caching in DevTools; check that
+   the camera photo is upright and the colours are sensible; iPhone: confirm JPEG fallback.
+
+Slice 4 checklist (bulk add, PLAN.md):
+
+1. Multi-pick from the gallery (`<input multiple>`); keep the files in memory, not storage.
+2. Process in a Web Worker queue, 2 at a time (`processPhoto` already uses OffscreenCanvas
+   when there is no `document`; check `createImageBitmap` orientation support in workers).
+3. Card UI: one card per photo with the tagging form; carry forward slot/subcategory/fabric
+   from the previous card; "Save & next" saves each item immediately (no lost work on reload).
+4. Progress (n of N), skip/remove a photo, resume message if the page is reloaded mid-batch.
+5. Tests for the queue (concurrency, order, failure of one photo) + a headless run with ~20
+   photos; measure memory and time.
 
 ## Hard constraints
 
@@ -134,10 +149,12 @@ src/
                 (pages, guards, TanStack Query hooks in api.ts)
   components/ui shared presentational components (Button, PageHeader, EmptyState, …)
   hooks/        shared React hooks (useDebouncedValue)
-  domain/       pure TS vocabulary: occasions (more in slices 3/5)
+  domain/       pure TS vocabulary: occasions, categories, colours (+ CIELAB maths), item
+                attributes, automatic item names
   engine/       pure TS outfit engine (slice 5)
-  lib/          adapters: env.ts, supabase/ (client, generated types), weather/ (geocoder)
-  test/         test helpers: fakes (session, profile), renderApp (routes + fake auth)
+  lib/          adapters: env.ts, supabase/ (client, generated types), weather/ (geocoder),
+                photos/ (processing, colour detection, PhotoStore, signed-URL cache)
+  test/         fakes (session, profile, item, query builder), supabaseMock, renderApp
   styles/       index.css (Tailwind + design tokens)
 supabase/       config.jsonc, migrations/, tests/database/ (pgTAP), seed.sql (empty)
 docs/           BRIEF.md, PLAN.md, SETUP.md
@@ -146,8 +163,9 @@ docs/           BRIEF.md, PLAN.md, SETUP.md
 - Routes: public (`/sign-in`, `/auth/callback`) → `RequireAuth` (`/onboarding`) →
   `RequireProfile` (the four tabs). Onboarding is complete when the profile has a name and a
   city.
-- Tests that render routes use `renderApp()` from `src/test/` and must
-  `vi.mock('@/lib/supabase/client', …)`; no test talks to a network.
+- Tests that render routes use `renderApp()` from `src/test/` (it can preload `profile` and
+  `items`) and must `vi.mock('@/lib/supabase/client', …)` (`createSupabaseMock()` +
+  `fakeQuery()` for closet pages); no test talks to a network.
 
 - **`src/engine` and `src/domain` are pure TypeScript**: no React, Supabase, TanStack,
   lucide, or imports from `app/ features/ components/ lib/` (ESLint `no-restricted-imports`
@@ -231,6 +249,28 @@ docs/           BRIEF.md, PLAN.md, SETUP.md
   (dead code in production builds); email is enabled only in config.jsonc (local); the hosted
   project has email off. Magic link (not password) so it uses the same PKCE `/auth/callback`
   path as Google.
+- **Photo paths are immutable** (`{uid}/{itemId}-{random}.webp`): replacing a photo writes
+  new files and deletes the old ones, so a cached photo can never be stale and the service
+  worker can cache cache-first for a year.
+- **Upload first, then insert the row** (item id generated on the client so it can name the
+  files); on a failed insert the uploaded files are deleted. Delete does the reverse: files
+  first, then archive the row, so "Deleted" is never shown while the photo still exists.
+- **Signed URLs: batched + reused, SW cache key without the token**: a re-signed URL is a
+  cache hit, not a new download from the 5 GB/month egress. `<img crossOrigin="anonymous">`
+  so production (cross-origin) responses aren't opaque and can be cached.
+- **Colour maths lives in `domain/` (CIELAB + CIEDE2000)**, detection in `lib/photos/`:
+  distances match what people see, unlike RGB. A colour common on the border AND in the centre
+  is not background (garments that touch the frame edges). Gold is manual-only.
+- **Display names are derived, not stored** ("Navy cotton kurta"): fixing a colour fixes the
+  name; only a user-typed name is saved.
+- **The whole closet is one query** (80–100 rows ≈ a few KB): filters, search and the detail
+  page work from the cache. Filters live in the URL; the search box text is local state
+  (an input controlled by the URL drops fast keystrokes; found by the headless run).
+- **Status changes are optimistic; on failure the closet is refetched**, not rolled back to a
+  snapshot (a rollback could undo a second tap made meanwhile). Going to the laundry resets
+  `wears_since_wash`. Footwear/accessories store `wears_before_wash = 50` (never washed).
+- **Tagging defaults**: picking a type pre-fills style/formality/warmth/wash count, but never
+  overwrites fields the user changed (edit treats saved values as changed).
 
 ## Gotchas
 
@@ -255,10 +295,18 @@ docs/           BRIEF.md, PLAN.md, SETUP.md
 - Dev magic link: open Mailpit and click the link **in the same browser** as the form (the
   PKCE verifier is in that browser's localStorage). Mailpit: http://127.0.0.1:54324.
 - `@types/react` 19.3 deprecates `FormEvent`; use `SubmitEvent<HTMLFormElement>`.
-- JS bundle: 94 KB gzip after slice 1, **182 KB gzip after slice 2** (supabase-js, zod; Vite
-  warns about the 500 KB raw chunk). Slice 8: route-level code splitting, consider
+- JS bundle: 94 KB gzip after slice 1, 182 KB after slice 2, **196 KB after slice 3**
+  (supabase-js, zod; Vite warns about the 500 KB raw chunk). Slice 8: route-level code splitting, consider
   `zod/mini`; first load matters on Indian mobile data.
 - Supabase free projects pause after 7 days idle; free tier: 500 MB DB, 1 GB storage,
   5 GB egress/month.
-- iPhone Safari may not encode WebP from canvas → fall back to JPEG (slice 3).
+- iPhone Safari may not encode WebP from canvas: `canvas.toBlob('image/webp')` silently
+  returns a PNG there, so `encodeWithFallback` checks `blob.type` and re-encodes as JPEG.
+- Colour detection is best-effort: a small, off-centre garment on a large plain background
+  (e.g. a dress on white paper) can come out as the background colour. The user fixes it
+  with one tap; background removal is Phase 2.
+- Testing Library flushes React updates between `userEvent` keystrokes, so jsdom tests can't
+  catch "typing too fast" bugs; check text inputs in a real browser.
+- After `user.upload(...)` the photo is still being processed (FileReader is async): wait
+  with `findBy…`, not `getBy…`.
 - Supabase image transformations are paid → thumbnails are made on the client.

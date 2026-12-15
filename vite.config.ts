@@ -41,11 +41,35 @@ export default defineConfig({
         ],
       },
       workbox: {
-        // Precache the app shell so it opens offline. Data (closet, weather) still needs
-        // the network; photo caching is added in slice 3.
+        // Precache the app shell so it opens offline. Data (closet, weather) needs the network.
         globPatterns: ['**/*.{js,css,html,svg,png,ico,woff2}'],
         navigateFallback: '/index.html',
         cleanupOutdatedCaches: true,
+        runtimeCaching: [
+          {
+            // Closet photos (signed URLs to the private bucket). A photo's path never changes
+            // its bytes (src/lib/photos/paths.ts), so cache-first is safe. The cache KEY drops
+            // the ?token=… query: a re-signed URL for the same photo is then a cache hit, not
+            // another download from the 5 GB/month egress allowance.
+            urlPattern: ({ url }) => url.pathname.includes('/storage/v1/object/sign/closet/'),
+            handler: 'CacheFirst',
+            options: {
+              cacheName: 'closet-photos', // = PHOTO_CACHE_NAME; cleared on sign-out
+              expiration: { maxEntries: 500, maxAgeSeconds: 365 * 24 * 60 * 60 },
+              // 200 only: never cache an error, or an opaque response (size unknown, may be one).
+              cacheableResponse: { statuses: [200] },
+              plugins: [
+                {
+                  cacheKeyWillBeUsed: ({ request }) => {
+                    const url = new URL(request.url);
+                    url.search = '';
+                    return Promise.resolve(url.href);
+                  },
+                },
+              ],
+            },
+          },
+        ],
       },
       // No service worker in `npm run dev` (stale-cache confusion). Test PWA behaviour
       // with `npm run build && npm run preview`.

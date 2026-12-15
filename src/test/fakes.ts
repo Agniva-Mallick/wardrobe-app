@@ -1,6 +1,6 @@
 import type { Session } from '@supabase/supabase-js';
 import type { AuthState } from '@/features/auth/authContext';
-import type { Profile } from '@/lib/supabase/types';
+import type { Item, Profile } from '@/lib/supabase/types';
 
 export const TEST_USER_ID = '11111111-1111-1111-1111-111111111111';
 
@@ -42,4 +42,63 @@ export function fakeProfile(overrides: Partial<Profile> = {}): Profile {
     updated_at: '2026-11-25T00:00:00Z',
     ...overrides,
   };
+}
+
+let itemCounter = 0;
+
+/** A clean, photo-less navy cotton kurta; override fields to make other items. */
+export function fakeItem(overrides: Partial<Item> = {}): Item {
+  itemCounter += 1;
+  return {
+    id: `00000000-0000-0000-0000-${String(itemCounter).padStart(12, '0')}`,
+    user_id: TEST_USER_ID,
+    name: null,
+    category: 'top',
+    subcategory: 'kurta',
+    colors: ['navy'],
+    color_hex: ['#1f2a48'],
+    pattern: null,
+    fabric: 'cotton',
+    style_family: 'ethnic',
+    formality: 3,
+    warmth: 1,
+    occasion_tags: [],
+    status: 'clean',
+    lent_to: null,
+    wears_before_wash: 1,
+    wears_since_wash: 0,
+    wear_count: 0,
+    last_worn_on: null,
+    favorite: false,
+    photo_path: null,
+    thumb_path: null,
+    is_demo: false,
+    archived_at: null,
+    created_at: '2026-12-01T00:00:00Z',
+    updated_at: '2026-12-01T00:00:00Z',
+    ...overrides,
+  };
+}
+
+/**
+ * A stand-in for supabase-js's chained query builder (`from().update().eq().select().single()`).
+ * Every method returns the builder and records its call; awaiting it gives `result`.
+ */
+export function fakeQuery(result: { data: unknown; error: null } | { data: null; error: Error }) {
+  const calls: { method: string; args: unknown[] }[] = [];
+  const builder: Record<string, unknown> = {};
+  const proxy: unknown = new Proxy(builder, {
+    get(_target, prop) {
+      if (prop === 'then') {
+        return (resolve: (value: unknown) => void, reject: (reason: unknown) => void) => {
+          Promise.resolve(result).then(resolve, reject);
+        };
+      }
+      return (...args: unknown[]) => {
+        calls.push({ method: String(prop), args });
+        return proxy;
+      };
+    },
+  });
+  return { query: proxy, calls };
 }

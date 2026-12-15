@@ -18,6 +18,7 @@ Status of each slice is tracked in [CLAUDE.md](../CLAUDE.md#current-status).
 4. **Smaller images** (owner's call, real closets are 80–100 items): full image **800px**
    on the longest side, **WebP quality ~0.75**; thumbnail **256px**. JPEG fallback where the
    browser can't encode WebP (Safari). **After slice 3, report the average bytes per item.**
+   Measured after slice 3 (2026-12-15): **~70 KB per item** (full ≈ 57 KB + thumb ≈ 10.5 KB).
 5. **Signed URLs vs caching:** batch-sign thumbnails, reuse URLs until near expiry (TanStack
    Query), and let the service worker cache images by path with the token stripped, so the
    5 GB/month egress isn't wasted on re-downloads.

@@ -1,5 +1,6 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState, type ReactNode } from 'react';
+import { forgetCachedPhotos } from '@/lib/photos/photoUrls';
 import { supabase } from '@/lib/supabase/client';
 import { AuthContext, type AuthState } from './authContext';
 
@@ -17,8 +18,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setState(
         session ? { status: 'signed_in', session } : { status: 'signed_out', session: null },
       );
-      // Never show one user's cached data to the next person on a shared phone.
-      if (event === 'SIGNED_OUT') queryClient.clear();
+      // Never show one user's cached data (or photos) to the next person on a shared phone.
+      if (event === 'SIGNED_OUT') {
+        queryClient.clear();
+        void forgetCachedPhotos();
+      }
     });
 
     return () => {

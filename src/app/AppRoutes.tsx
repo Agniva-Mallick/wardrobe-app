@@ -2,7 +2,10 @@ import { Navigate, Route, Routes } from 'react-router';
 import { AuthCallbackPage } from '@/features/auth/AuthCallbackPage';
 import { RequireAuth } from '@/features/auth/RequireAuth';
 import { SignInPage } from '@/features/auth/SignInPage';
+import { AddItemPage } from '@/features/closet/AddItemPage';
 import { ClosetPage } from '@/features/closet/ClosetPage';
+import { EditItemPage } from '@/features/closet/EditItemPage';
+import { ItemDetailPage } from '@/features/closet/ItemDetailPage';
 import { PlanPage } from '@/features/plan/PlanPage';
 import { OnboardingPage } from '@/features/profile/OnboardingPage';
 import { ProfilePage } from '@/features/profile/ProfilePage';
@@ -33,6 +36,9 @@ export function AppRoutes() {
             <Route index element={<Navigate to="/today" replace />} />
             <Route path="today" element={<TodayPage />} />
             <Route path="closet" element={<ClosetPage />} />
+            <Route path="closet/new" element={<AddItemPage />} />
+            <Route path="closet/:itemId" element={<ItemDetailPage />} />
+            <Route path="closet/:itemId/edit" element={<EditItemPage />} />
             <Route path="plan" element={<PlanPage />} />
             <Route path="profile" element={<ProfilePage />} />
             <Route path="*" element={<NotFoundPage />} />

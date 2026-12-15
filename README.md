@@ -4,8 +4,10 @@ A mobile-first PWA that digitises your closet and suggests outfits for real Indi
 occasions: college, office, interviews, haldi, mehendi, sangeet, Durga Puja, Diwali and more.
 It knows what's in the laundry, at the istriwala or lent to a friend, and avoids repeats.
 
-**Status:** Phase 1 (MVP). Slice 1 (app shell, installable PWA) is done; slice 2 (database,
-Google sign-in, onboarding) is in progress. See [docs/PLAN.md](docs/PLAN.md) for the roadmap.
+**Status:** Phase 1 (MVP). Done: app shell + installable PWA, database + sign-in + onboarding
+(built and tested locally; first deploy pending), and the closet (add with photo, automatic
+colours, tagging, search and filters, laundry/istriwala/lent status, edit, delete). Next: bulk
+add. See [docs/PLAN.md](docs/PLAN.md) for the roadmap.
 
 Runs entirely on free tiers: React + TypeScript + Vite, Tailwind CSS, TanStack Query,
 Supabase (Postgres, Auth, Storage, Row Level Security), Cloudflare Pages.
@@ -121,7 +123,9 @@ npm run preview
 Open http://localhost:4173 in Chrome → DevTools → **Application**: _Manifest_ should show
 the icons with no errors and _Service workers_ should show `sw.js` activated. Chrome offers
 "Install" in the address bar. (Localhost counts as a secure origin; on a phone you need the
-HTTPS deploy.)
+HTTPS deploy.) Closet photos are cached in _Cache storage_ → `closet-photos` (keys have no
+`?token=`); signing out deletes that cache. The dev sign-in form doesn't exist in this build:
+sign in on http://localhost:5173 first, or use Google once it's configured.
 
 ## Project structure
 
@@ -131,9 +135,10 @@ src/
   features/       auth, today, closet, plan, profile
   components/ui/  shared UI pieces
   hooks/          shared React hooks
-  domain/         pure TS: occasions (later: categories, colours, wash rules)
+  domain/         pure TS: occasions, clothing categories, colours, item attributes
   engine/         pure TS outfit engine (no React/Supabase; enforced by ESLint)
-  lib/            adapters: env, Supabase client + types, weather/geocoding
+  lib/            adapters: env, Supabase client + types, weather/geocoding, photos
+                  (on-device resize/re-encode, colour detection, storage, signed URLs)
   test/           test helpers
   styles/         Tailwind entry + design tokens
 supabase/
@@ -166,6 +171,10 @@ Production environment variables (`VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABL
 `NODE_VERSION=24`) are set in Cloudflare Pages → Settings → Environment variables.
 
 ## Free-tier notes
+
+- Photos are resized on the phone before upload: about 70 KB per item (800px WebP + 256px
+  thumbnail), so 100 items use about 7 MB of Supabase's 1 GB storage. Photos are cached by
+  the service worker, so the closet grid doesn't re-download them.
 
 - Open-Meteo's free API is for non-commercial use only. Switch providers before the app
   earns money.
