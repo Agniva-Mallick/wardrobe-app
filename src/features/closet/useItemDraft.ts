@@ -38,7 +38,7 @@ export function useItemDraft(
     setTouched(new Set());
   }
 
-  return { draft, update, setSubcategory, reset };
+  return { draft, touched, update, setSubcategory, reset };
 }
 
 export type ItemDraftState = ReturnType<typeof useItemDraft>;

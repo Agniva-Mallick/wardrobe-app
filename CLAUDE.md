@@ -13,8 +13,8 @@ and young professionals, any gender.
 ## Current status
 
 **Phase 1: slice 1 done (2026-11-25). Slice 2 done LOCALLY (2026-12-05, pushed 2026-12-11);
-its deploy steps are still open (below). Slice 3 (closet) done and verified locally
-(2026-12-15). Next: slice 4 (bulk add).**
+its deploy steps are still open (below). Slices 3 (closet) and 4 (bulk add) done and verified
+locally (2026-12-15). Next: slice 5 (outfit engine).**
 
 GitHub: https://github.com/Agniva-Mallick/wardrobe-app (`origin`, `main` tracks `origin/main`).
 Hosted Supabase project: ref `wglleuorlfycunodqoxn` (https://wglleuorlfycunodqoxn.supabase.co),
@@ -65,16 +65,45 @@ Open from slice 2 (owner steps, in order; do these before or alongside slice 4):
    RLS check on the deployed app; check `_headers` and photo caching in DevTools; check that
    the camera photo is upright and the colours are sensible; iPhone: confirm JPEG fallback.
 
-Slice 4 checklist (bulk add, PLAN.md):
+Slice 4 done (bulk add, `/closet/bulk`), verified in headless Chrome with 21 files (20 real
+photo variants + 1 fake .jpg): 11/11 checks with workers, 9/9 with workers disabled.
 
-1. Multi-pick from the gallery (`<input multiple>`); keep the files in memory, not storage.
-2. Process in a Web Worker queue, 2 at a time (`processPhoto` already uses OffscreenCanvas
-   when there is no `document`; check `createImageBitmap` orientation support in workers).
-3. Card UI: one card per photo with the tagging form; carry forward slot/subcategory/fabric
-   from the previous card; "Save & next" saves each item immediately (no lost work on reload).
-4. Progress (n of N), skip/remove a photo, resume message if the page is reloaded mid-batch.
-5. Tests for the queue (concurrency, order, failure of one photo) + a headless run with ~20
-   photos; measure memory and time.
+- Pick up to 60 photos → processed in a pool of **2 Web Workers** (`photo.worker.ts`, own
+  chunk, 3.9 KB gzip, precached) → one card per photo (type, colours; optional fields
+  folded into "More details") → "Save & next" saves in the background (2 uploads at a time)
+  and shows the next card at once. Failed saves: Retry/Skip on the summary.
+- Fallbacks: a photo the worker can't decode is retried on the main thread; workers that are
+  unsupported or crash are dropped for the rest of the batch; an unreadable file gets a
+  "Tag without the photo" card.
+- Carry-forward: type + fine-tune values (and which of them the user changed); not colours,
+  pattern, fabric, name, favourite or occasions. Measured: **35 taps for 21 items** (3 for the
+  first of a kind, 1 for each next one when the colours are right).
+- Main-thread blocking while 21 photos were processed, CPU throttled 6× (≈ mid-range phone):
+  **515 ms with workers vs 2,368 ms without**; longest freeze 180 vs 342 ms. Unthrottled
+  desktop: 0 vs 19 ms. Later cards were ready with no wait (≤ 50 ms).
+- Protection: full-screen route (no bottom nav), Exit asks when photos aren't saved,
+  `beforeunload` prompt, pull-to-refresh off; after a reload the page lists the unsaved file
+  names (sessionStorage). Checked: reload → prompt → "1 of 3 saved. Not saved: …".
+- Tests: 136 Vitest (task queue, worker pool with fake workers, reducer, carry-forward,
+  bulk page incl. failed save + retry). Bundle 201 KB gzip + 3.9 KB gzip worker chunk.
+
+Slice 5 checklist (outfit engine, PLAN.md "Outfit engine design"):
+
+1. `src/engine/` pure TS (ESLint already forbids React/Supabase there): types for engine
+   items (from `Item`), occasions config (formality range, style families, templates, colour
+   customs, time window), weather input, `config.ts` with every weight/threshold.
+2. Pipeline: hard filters → score items, keep ~8 per slot → template combinations → outfit
+   score (colour harmony via CIEDE2000/neutrals, formality fit, weather/fabric fit, freshness,
+   preference, occasion colours) → greedy 3 outfits sharing ≤ 1 item → 2–3 plain-English
+   reasons. Seeded RNG (mulberry32 is in `lib/photos/detectColors.ts`; move it to `engine/`
+   or `domain/`), Shuffle = new seed excluding shown outfits.
+3. Relaxation in the agreed order (repeat rule → formality ±1 → style families → weather),
+   never relaxing non-clean status or archived; the UI note text comes from the engine.
+   Required test: a closet that only works after relaxing, with the expected note.
+4. Demo closets (menswear-leaning, womenswear-leaning, ~30 items each, colour tiles, `is_demo`)
+   as TS data + "Load demo closet" / "Clear demo items" (Profile or empty closet).
+5. `npm run engine:demo` (cross-platform; e.g. `vite-node` or `tsx`) printing suggestions for a
+   few occasions/weathers against the demo closets.
 
 ## Hard constraints
 
@@ -271,6 +300,16 @@ docs/           BRIEF.md, PLAN.md, SETUP.md
   `wears_since_wash`. Footwear/accessories store `wears_before_wash = 50` (never washed).
 - **Tagging defaults**: picking a type pre-fills style/formality/warmth/wash count, but never
   overwrites fields the user changed (edit treats saved values as changed).
+- **Bulk add processes photos in 2 Web Workers** (pool, one job each), not in one: two decoded
+  12 MP photos (~48 MB each) is the memory ceiling we accept on low-end phones; more would
+  risk the tab being killed. Measured gain at 6× CPU throttle: 78% less main-thread blocking.
+- **Each bulk item is saved on "Save & next"** (in the background, 2 at a time), not at the
+  end: an interruption loses at most the untagged photos. The batch itself isn't persisted
+  (photos would need IndexedDB); after a reload the page names the unsaved files instead.
+- **Bulk add is a full-screen route outside the tab layout**: `useBlocker` needs a data router
+  (we use declarative `<BrowserRouter>`), so the bottom nav is simply not there.
+- **The worker pool takes its worker factory and main-thread fallback as parameters**: the
+  pool logic (reuse, fallback, dispose) is unit-tested with fake workers in Node.
 
 ## Gotchas
 
@@ -295,7 +334,8 @@ docs/           BRIEF.md, PLAN.md, SETUP.md
 - Dev magic link: open Mailpit and click the link **in the same browser** as the form (the
   PKCE verifier is in that browser's localStorage). Mailpit: http://127.0.0.1:54324.
 - `@types/react` 19.3 deprecates `FormEvent`; use `SubmitEvent<HTMLFormElement>`.
-- JS bundle: 94 KB gzip after slice 1, 182 KB after slice 2, **196 KB after slice 3**
+- JS bundle: 94 KB gzip after slice 1, 182 KB after slice 2, 196 KB after slice 3, **201 KB
+  after slice 4** (+ 3.9 KB gzip photo worker chunk, loaded only by bulk add)
   (supabase-js, zod; Vite warns about the 500 KB raw chunk). Slice 8: route-level code splitting, consider
   `zod/mini`; first load matters on Indian mobile data.
 - Supabase free projects pause after 7 days idle; free tier: 500 MB DB, 1 GB storage,
@@ -308,5 +348,9 @@ docs/           BRIEF.md, PLAN.md, SETUP.md
 - Testing Library flushes React updates between `userEvent` keystrokes, so jsdom tests can't
   catch "typing too fast" bugs; check text inputs in a real browser.
 - After `user.upload(...)` the photo is still being processed (FileReader is async): wait
-  with `findBy…`, not `getBy…`.
+  with `findBy…`, not `getBy…`. In bulk add the card heading appears before the form; wait
+  for the "Save & next" button (`waitForCard` in `BulkAddPage.test.tsx`).
+- `erasableSyntaxOnly` is on: no constructor parameter properties (`constructor(private x)`),
+  no enums; declare fields explicitly.
+- Puppeteer: a page's Web Workers are in `page.workers()`, not `browser.targets()`.
 - Supabase image transformations are paid → thumbnails are made on the client.

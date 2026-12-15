@@ -5,9 +5,10 @@ occasions: college, office, interviews, haldi, mehendi, sangeet, Durga Puja, Diw
 It knows what's in the laundry, at the istriwala or lent to a friend, and avoids repeats.
 
 **Status:** Phase 1 (MVP). Done: app shell + installable PWA, database + sign-in + onboarding
-(built and tested locally; first deploy pending), and the closet (add with photo, automatic
-colours, tagging, search and filters, laundry/istriwala/lent status, edit, delete). Next: bulk
-add. See [docs/PLAN.md](docs/PLAN.md) for the roadmap.
+(built and tested locally; first deploy pending), the closet (add with photo, automatic
+colours, tagging, search and filters, laundry/istriwala/lent status, edit, delete) and bulk add
+(pick many photos, tag them card by card). Next: the outfit engine. See
+[docs/PLAN.md](docs/PLAN.md) for the roadmap.
 
 Runs entirely on free tiers: React + TypeScript + Vite, Tailwind CSS, TanStack Query,
 Supabase (Postgres, Auth, Storage, Row Level Security), Cloudflare Pages.

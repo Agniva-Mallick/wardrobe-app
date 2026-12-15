@@ -1,4 +1,4 @@
-import { Plus, SearchX, Shirt } from 'lucide-react';
+import { Images, Plus, SearchX, Shirt } from 'lucide-react';
 import { useState } from 'react';
 import { useSearchParams } from 'react-router';
 import { Button } from '@/components/ui/Button';
@@ -76,12 +76,16 @@ export function ClosetPage() {
       <>
         <PageHeader title="Closet" action={addButton} />
         <EmptyState icon={Shirt} title="Your closet is empty">
-          Add your clothes one at a time: snap a photo, tap what it is, done. A plain wall or
-          bedsheet behind the clothes helps the colour detection.
+          Snap a photo, tap what it is, done. Got a pile? Pick many photos at once and tag them one
+          after another. A plain wall or bedsheet behind the clothes helps the colour detection.
         </EmptyState>
         <ButtonLink to="/closet/new" fullWidth className="mt-6">
           <Plus aria-hidden className="size-5" />
           Add your first item
+        </ButtonLink>
+        <ButtonLink to="/closet/bulk" variant="secondary" fullWidth className="mt-3">
+          <Images aria-hidden className="size-5" />
+          Add many at once
         </ButtonLink>
       </>
     );

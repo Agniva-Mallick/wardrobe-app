@@ -86,6 +86,23 @@ export function withSubcategory(
   };
 }
 
+/**
+ * Bulk add: the next card starts with the previous item's type and fine-tune values (people
+ * photograph a pile of shirts, then a pile of jeans). Colours, pattern, fabric, name, favourite
+ * and occasions describe one particular item, so they start empty.
+ */
+export function carryForward(previous: ItemDraft): ItemDraft {
+  return {
+    ...emptyDraft(),
+    slot: previous.slot,
+    subcategory: previous.subcategory,
+    style: previous.style,
+    formality: previous.formality,
+    warmth: previous.warmth,
+    wearsBeforeWash: previous.wearsBeforeWash,
+  };
+}
+
 const clampInt = (value: number, min: number, max: number) =>
   Math.min(max, Math.max(min, Math.round(value)));
 

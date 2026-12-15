@@ -3,6 +3,7 @@ import { AuthCallbackPage } from '@/features/auth/AuthCallbackPage';
 import { RequireAuth } from '@/features/auth/RequireAuth';
 import { SignInPage } from '@/features/auth/SignInPage';
 import { AddItemPage } from '@/features/closet/AddItemPage';
+import { BulkAddPage } from '@/features/closet/BulkAddPage';
 import { ClosetPage } from '@/features/closet/ClosetPage';
 import { EditItemPage } from '@/features/closet/EditItemPage';
 import { ItemDetailPage } from '@/features/closet/ItemDetailPage';
@@ -20,7 +21,7 @@ import { NotFoundPage } from './NotFoundPage';
  *
  * public:              /sign-in, /auth/callback
  * signed in:           /onboarding
- * signed in + set up:  the four tabs (with the bottom nav)
+ * signed in + set up:  the four tabs (with the bottom nav); bulk add (full screen)
  */
 export function AppRoutes() {
   return (
@@ -32,6 +33,8 @@ export function AppRoutes() {
         <Route path="/onboarding" element={<OnboardingPage />} />
 
         <Route element={<RequireProfile />}>
+          {/* Full screen, no bottom nav: a stray tab tap mustn't lose a half-tagged batch. */}
+          <Route path="closet/bulk" element={<BulkAddPage />} />
           <Route element={<AppLayout />}>
             <Route index element={<Navigate to="/today" replace />} />
             <Route path="today" element={<TodayPage />} />

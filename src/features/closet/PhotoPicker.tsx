@@ -1,6 +1,7 @@
 import { Camera, ImagePlus } from 'lucide-react';
 import { useId, useState, type ChangeEvent } from 'react';
 import { Spinner } from '@/components/ui/Spinner';
+import { readAsDataUrl } from '@/lib/photos/dataUrl';
 import { PhotoError, processPhoto, type ProcessedPhoto } from '@/lib/photos/processPhoto';
 
 export interface PickedPhoto {
@@ -12,20 +13,6 @@ export interface PickedPhoto {
 interface PhotoPickerProps {
   onPicked: (photo: PickedPhoto) => void;
   compact?: boolean;
-}
-
-function readAsDataUrl(blob: Blob): Promise<string> {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => {
-      if (typeof reader.result === 'string') resolve(reader.result);
-      else reject(new Error('Could not read the image'));
-    };
-    reader.onerror = () => {
-      reject(reader.error ?? new Error('Could not read the image'));
-    };
-    reader.readAsDataURL(blob);
-  });
 }
 
 const tile =

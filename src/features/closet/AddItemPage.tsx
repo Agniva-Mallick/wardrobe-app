@@ -1,9 +1,10 @@
-import { CheckCircle2, ImageOff, Lightbulb } from 'lucide-react';
+import { CheckCircle2, ImageOff, Images } from 'lucide-react';
 import { useRef, useState, type SubmitEvent } from 'react';
 import { flushSync } from 'react-dom';
 import { useNavigate } from 'react-router';
 import { BackButton } from '@/components/ui/BackButton';
 import { Button } from '@/components/ui/Button';
+import { ButtonLink } from '@/components/ui/ButtonLink';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { itemDisplayName } from '@/domain/itemName';
 import { useCreateItem } from './api';
@@ -11,6 +12,7 @@ import { focusFirstInvalid } from './focusFirstInvalid';
 import { colorsFromDetection, draftProblems, emptyDraft } from './itemDraft';
 import { ItemForm } from './ItemForm';
 import { PhotoPicker, type PickedPhoto } from './PhotoPicker';
+import { PhotoTip } from './PhotoTip';
 import { useItemDraft } from './useItemDraft';
 
 /** Single add: photo (or none) → tag → save. Bulk add is slice 4. */
@@ -73,14 +75,7 @@ export function AddItemPage() {
           </p>
         ) : null}
         <PhotoPicker onPicked={handlePicked} />
-        <div className="mt-4 flex gap-3 rounded-xl bg-amber-50 p-4 text-sm text-amber-900">
-          <Lightbulb aria-hidden className="size-5 shrink-0" />
-          <p>
-            For the best colours: lay it flat or hang it against a plain wall or bedsheet that
-            contrasts with it (dark clothes on a light sheet, light on dark), in daylight, filling
-            most of the photo.
-          </p>
-        </div>
+        <PhotoTip className="mt-4" />
         <Button
           variant="ghost"
           fullWidth
@@ -93,6 +88,10 @@ export function AddItemPage() {
           <ImageOff aria-hidden className="size-5" />
           Continue without a photo
         </Button>
+        <ButtonLink to="/closet/bulk" variant="secondary" fullWidth className="mt-3">
+          <Images aria-hidden className="size-5" />
+          Adding lots? Pick many photos at once
+        </ButtonLink>
       </>
     );
   }
