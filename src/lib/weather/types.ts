@@ -20,3 +20,42 @@ export interface Place {
 export interface Geocoder {
   searchPlaces(query: string, signal?: AbortSignal): Promise<Place[]>;
 }
+
+/** One hour of a day's forecast, in the place's local time. */
+export interface ForecastHour {
+  /** 0–23, local time at the place. */
+  hour: number;
+  /** Air temperature, °C. */
+  temperatureC: number;
+  /** "Feels like" (heat and humidity, or wind chill), °C. Falls back to the air temperature. */
+  feelsLikeC: number;
+  /** Relative humidity, 0–100. */
+  humidity: number;
+  /** Chance of rain, 0–100. */
+  rainChance: number;
+}
+
+export interface DayForecast {
+  /** `YYYY-MM-DD`, the place's local calendar day. */
+  date: string;
+  hours: ForecastHour[];
+}
+
+export interface Coordinates {
+  lat: number;
+  lon: number;
+}
+
+/**
+ * Hourly weather for one day. Behind an interface for the same reason as `Geocoder`: Open-Meteo's
+ * free API is for non-commercial use only (CLAUDE.md), so the provider must be swappable.
+ */
+export interface WeatherProvider {
+  /** Shown on the weather card (most free weather data requires credit). */
+  attribution: { label: string; url: string };
+  /**
+   * The forecast for `date` (`YYYY-MM-DD`) at a place. Null when the provider has no forecast
+   * for that day (too far ahead or too far back); throws on network/server errors.
+   */
+  forecastDay(place: Coordinates, date: string, signal?: AbortSignal): Promise<DayForecast | null>;
+}

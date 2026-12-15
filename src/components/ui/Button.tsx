@@ -1,9 +1,10 @@
 import type { ButtonHTMLAttributes } from 'react';
-import { buttonClassName, type ButtonVariant } from './buttonStyles';
+import { buttonClassName, type ButtonSize, type ButtonVariant } from './buttonStyles';
 import { Spinner } from './Spinner';
 
 interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   variant?: ButtonVariant;
+  size?: ButtonSize;
   /** Shows a spinner and disables the button while an action is running. */
   loading?: boolean;
   fullWidth?: boolean;
@@ -11,6 +12,7 @@ interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
 
 export function Button({
   variant = 'primary',
+  size = 'md',
   loading = false,
   fullWidth = false,
   disabled,
@@ -24,7 +26,7 @@ export function Button({
       type={type}
       disabled={disabled === true || loading}
       aria-busy={loading || undefined}
-      className={buttonClassName({ variant, fullWidth, className })}
+      className={buttonClassName({ variant, size, fullWidth, className })}
       {...rest}
     >
       {loading ? <Spinner className="size-5" /> : null}

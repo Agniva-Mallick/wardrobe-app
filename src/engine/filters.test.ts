@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { addDays } from './dates';
 import { ruleBreaks, type FilterContext } from './filters';
 import { rulesFor } from './occasionRules';
-import { COLD, HOT_HUMID, makeItem, RAINY } from './testing';
+import { COLD, HOT_HUMID, makeItem, MILD, RAINY } from './testing';
 import { weatherFlags } from './weather';
 
 const DATE = '2026-12-15';
@@ -70,5 +70,11 @@ describe('ruleBreaks', () => {
     expect(ruleBreaks(makeItem('sweater', ['grey']), ctx('college', COLD))).toEqual([]);
     const suede = makeItem('loafers', ['brown'], { fabric: 'suede' });
     expect(ruleBreaks(suede, ctx('office', RAINY))).toEqual(['weather']);
+  });
+
+  it('rules out shorts when it is cold (a weather rule, so relaxed last)', () => {
+    const shorts = makeItem('shorts', ['navy']);
+    expect(ruleBreaks(shorts, ctx('college', COLD))).toEqual(['weather']);
+    expect(ruleBreaks(shorts, ctx('college', MILD))).toEqual([]);
   });
 });

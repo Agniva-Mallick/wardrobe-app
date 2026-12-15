@@ -80,18 +80,25 @@ export function fakeItem(overrides: Partial<Item> = {}): Item {
   };
 }
 
+export type QueryCall = { method: string; args: unknown[] };
+type QueryResult = { data: unknown; error: null } | { data: null; error: Error };
+
 /**
  * A stand-in for supabase-js's chained query builder (`from().update().eq().select().single()`).
- * Every method returns the builder and records its call; awaiting it gives `result`.
+ * Every method returns the builder and records its call; awaiting it gives `result`. Pass a
+ * function to choose the result from the calls made (e.g. insert vs select on one table).
  */
-export function fakeQuery(result: { data: unknown; error: null } | { data: null; error: Error }) {
-  const calls: { method: string; args: unknown[] }[] = [];
+export function fakeQuery(result: QueryResult | ((calls: readonly QueryCall[]) => QueryResult)) {
+  const calls: QueryCall[] = [];
   const builder: Record<string, unknown> = {};
   const proxy: unknown = new Proxy(builder, {
     get(_target, prop) {
       if (prop === 'then') {
         return (resolve: (value: unknown) => void, reject: (reason: unknown) => void) => {
-          Promise.resolve(result).then(resolve, reject);
+          Promise.resolve(typeof result === 'function' ? result(calls) : result).then(
+            resolve,
+            reject,
+          );
         };
       }
       return (...args: unknown[]) => {

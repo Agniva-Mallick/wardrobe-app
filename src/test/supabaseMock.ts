@@ -20,10 +20,12 @@ export function createSupabaseMock() {
     ),
   };
   const from = vi.fn();
+  const rpc = vi.fn();
   const client = {
     auth: { signInWithOAuth: vi.fn(), signOut: vi.fn() },
     from,
+    rpc,
     storage: { from: vi.fn(() => bucket) },
   };
-  return { client, from, bucket };
+  return { client, from, rpc, bucket };
 }

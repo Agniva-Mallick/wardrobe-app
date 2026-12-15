@@ -11,6 +11,7 @@ import { PlanPage } from '@/features/plan/PlanPage';
 import { OnboardingPage } from '@/features/profile/OnboardingPage';
 import { ProfilePage } from '@/features/profile/ProfilePage';
 import { RequireProfile } from '@/features/profile/RequireProfile';
+import { LogWearPage } from '@/features/today/LogWearPage';
 import { TodayPage } from '@/features/today/TodayPage';
 import { AppLayout } from './AppLayout';
 import { NotFoundPage } from './NotFoundPage';
@@ -38,6 +39,7 @@ export function AppRoutes() {
           <Route element={<AppLayout />}>
             <Route index element={<Navigate to="/today" replace />} />
             <Route path="today" element={<TodayPage />} />
+            <Route path="today/log" element={<LogWearPage />} />
             <Route path="closet" element={<ClosetPage />} />
             <Route path="closet/new" element={<AddItemPage />} />
             <Route path="closet/:itemId" element={<ItemDetailPage />} />

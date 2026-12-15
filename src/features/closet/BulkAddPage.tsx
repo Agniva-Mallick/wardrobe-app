@@ -383,7 +383,7 @@ function Summary({
               </div>
               <Button
                 variant="secondary"
-                className="min-h-11 px-3 text-sm"
+                size="sm"
                 onClick={() => {
                   onRetry(entry);
                 }}
@@ -392,7 +392,7 @@ function Summary({
               </Button>
               <Button
                 variant="ghost"
-                className="min-h-11 px-3 text-sm"
+                size="sm"
                 onClick={() => {
                   onSkip(entry);
                 }}
