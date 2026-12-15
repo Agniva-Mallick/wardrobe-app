@@ -4,6 +4,7 @@ import { Button } from '@/components/ui/Button';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { occasionLabel } from '@/domain/occasions';
 import { useSession } from '@/features/auth/authContext';
+import { DemoClosetPanel } from '@/features/closet/DemoClosetPanel';
 import { supabase } from '@/lib/supabase/client';
 import { useProfile, useUpdateProfile } from './api';
 import { ProfileForm } from './ProfileForm';
@@ -70,6 +71,8 @@ export function ProfilePage() {
           </Button>
         </section>
       )}
+
+      <DemoClosetPanel className="mt-6" />
 
       <Button
         variant="ghost"

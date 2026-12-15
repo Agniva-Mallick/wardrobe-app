@@ -1,5 +1,6 @@
 import { deltaE2000, rgbToHex, rgbToLab, type Lab } from '@/domain/colorScience';
 import { nearestColor, type ColorId } from '@/domain/colors';
+import { mulberry32 } from '@/domain/random';
 
 /**
  * Best-effort "what colours is this garment?" from a small RGBA image (PLAN.md change 6).
@@ -60,18 +61,6 @@ interface Cluster {
   r: number;
   g: number;
   b: number;
-}
-
-/** Small deterministic PRNG so the same photo always gives the same colours (and tests pass). */
-function mulberry32(seed: number): () => number {
-  let state = seed >>> 0;
-  return () => {
-    state = (state + 0x6d2b79f5) >>> 0;
-    let t = state;
-    t = Math.imul(t ^ (t >>> 15), t | 1);
-    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
 }
 
 const dist2 = (p: Lab, q: Lab) => (p.L - q.L) ** 2 + (p.a - q.a) ** 2 + (p.b - q.b) ** 2;

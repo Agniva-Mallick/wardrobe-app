@@ -7,6 +7,7 @@ import { EmptyState } from '@/components/ui/EmptyState';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { useItems } from './api';
 import { ClosetFilterBar } from './ClosetFilterBar';
+import { DemoClosetPanel } from './DemoClosetPanel';
 import {
   filterItems,
   filtersFromParams,
@@ -87,6 +88,7 @@ export function ClosetPage() {
           <Images aria-hidden className="size-5" />
           Add many at once
         </ButtonLink>
+        <DemoClosetPanel className="mt-8" />
       </>
     );
   }

@@ -28,6 +28,14 @@ export function ItemTile({ item }: { item: Item }) {
             {statusInfo(item.status).short}
           </span>
         ) : null}
+        {item.is_demo ? (
+          <span
+            aria-hidden
+            className="absolute top-1.5 left-1.5 rounded-full bg-white/90 px-2 py-0.5 text-xs font-medium text-stone-700"
+          >
+            Demo
+          </span>
+        ) : null}
         {item.favorite ? (
           <Heart
             aria-hidden
@@ -39,6 +47,7 @@ export function ItemTile({ item }: { item: Item }) {
         {itemDisplayName(item)}
         {away ? <span className="sr-only">, {statusInfo(item.status).label}</span> : null}
         {item.favorite ? <span className="sr-only">, favourite</span> : null}
+        {item.is_demo ? <span className="sr-only">, demo item</span> : null}
       </p>
     </Link>
   );

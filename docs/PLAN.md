@@ -101,6 +101,16 @@ Status of each slice is tracked in [CLAUDE.md](../CLAUDE.md#current-status).
 Seeded RNG: tests are deterministic; Shuffle = new seed, excluding outfits already shown.
 Items reserved for a planned event in the next 2 days get a soft penalty on Today.
 
+As built (slice 5, 2026-12-15), additions found by reviewing the demo output:
+
+- **Pairing rules** (hard, never relaxed): pieces that never go together (kurta + shorts,
+  saree + sports shoes) and what each layer may go over (no blazer over a saree).
+- **Re-tightening** after relaxation: an earlier step that turns out not to be needed is
+  restored, so every note is true for every suggestion.
+- **Diversity**: besides sharing ≤ 1 piece, each suggestion has its own top/one-piece.
+- **Interview** = western formals first (range 3–4); ethnic only via relaxation.
+- Colour harmony uses the artist's (RYB) colour wheel for complementary/analogous pairs.
+
 ## Slices
 
 | #   | Slice                                                                                                                                                                                                       |

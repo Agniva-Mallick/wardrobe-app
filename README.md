@@ -6,8 +6,10 @@ It knows what's in the laundry, at the istriwala or lent to a friend, and avoids
 
 **Status:** Phase 1 (MVP). Done: app shell + installable PWA, database + sign-in + onboarding
 (built and tested locally; first deploy pending), the closet (add with photo, automatic
-colours, tagging, search and filters, laundry/istriwala/lent status, edit, delete) and bulk add
-(pick many photos, tag them card by card). Next: the outfit engine. See
+colours, tagging, search and filters, laundry/istriwala/lent status, edit, delete), bulk add
+(pick many photos, tag them card by card) and the outfit engine (rule-based, with reasons;
+try it with `npm run engine:demo` or "Load demo closet" in the app). Next: the Today screen.
+See
 [docs/PLAN.md](docs/PLAN.md) for the roadmap.
 
 Runs entirely on free tiers: React + TypeScript + Vite, Tailwind CSS, TanStack Query,
@@ -100,6 +102,7 @@ them.
 | `npm run db:test`      | Database tests (pgTAP) against the local stack                  |
 | `npm run db:types`     | Regenerate TypeScript types from the local schema               |
 | `npm run db:push:prod` | Apply new migrations to the **production** project              |
+| `npm run engine:demo`  | Print outfit suggestions for the two demo closets               |
 
 ### Environment files
 
@@ -137,7 +140,7 @@ src/
   components/ui/  shared UI pieces
   hooks/          shared React hooks
   domain/         pure TS: occasions, clothing categories, colours, item attributes
-  engine/         pure TS outfit engine (no React/Supabase; enforced by ESLint)
+  engine/         pure TS outfit engine (no React/Supabase; enforced by ESLint); demo closets
   lib/            adapters: env, Supabase client + types, weather/geocoding, photos
                   (on-device resize/re-encode, colour detection, storage, signed URLs)
   test/           test helpers

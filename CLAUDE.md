@@ -13,8 +13,8 @@ and young professionals, any gender.
 ## Current status
 
 **Phase 1: slice 1 done (2026-11-25). Slice 2 done LOCALLY (2026-12-05, pushed 2026-12-11);
-its deploy steps are still open (below). Slices 3 (closet) and 4 (bulk add) done and verified
-locally (2026-12-15). Next: slice 5 (outfit engine).**
+its deploy steps are still open (below). Slices 3 (closet), 4 (bulk add) and 5 (outfit engine)
+done and verified locally (2026-12-15). Next: slice 6 (Today screen).**
 
 GitHub: https://github.com/Agniva-Mallick/wardrobe-app (`origin`, `main` tracks `origin/main`).
 Hosted Supabase project: ref `wglleuorlfycunodqoxn` (https://wglleuorlfycunodqoxn.supabase.co),
@@ -87,23 +87,50 @@ photo variants + 1 fake .jpg): 11/11 checks with workers, 9/9 with workers disab
 - Tests: 136 Vitest (task queue, worker pool with fake workers, reducer, carry-forward,
   bulk page incl. failed save + retry). Bundle 201 KB gzip + 3.9 KB gzip worker chunk.
 
-Slice 5 checklist (outfit engine, PLAN.md "Outfit engine design"):
+Slice 5 done (outfit engine, `src/engine/`, pure TS; demo closets), 111 engine tests:
 
-1. `src/engine/` pure TS (ESLint already forbids React/Supabase there): types for engine
-   items (from `Item`), occasions config (formality range, style families, templates, colour
-   customs, time window), weather input, `config.ts` with every weight/threshold.
-2. Pipeline: hard filters → score items, keep ~8 per slot → template combinations → outfit
-   score (colour harmony via CIEDE2000/neutrals, formality fit, weather/fabric fit, freshness,
-   preference, occasion colours) → greedy 3 outfits sharing ≤ 1 item → 2–3 plain-English
-   reasons. Seeded RNG (mulberry32 is in `lib/photos/detectColors.ts`; move it to `engine/`
-   or `domain/`), Shuffle = new seed excluding shown outfits.
-3. Relaxation in the agreed order (repeat rule → formality ±1 → style families → weather),
-   never relaxing non-clean status or archived; the UI note text comes from the engine.
-   Required test: a closet that only works after relaxing, with the expected note.
-4. Demo closets (menswear-leaning, womenswear-leaning, ~30 items each, colour tiles, `is_demo`)
-   as TS data + "Load demo closet" / "Clear demo items" (Profile or empty closet).
-5. `npm run engine:demo` (cross-platform; e.g. `vite-node` or `tsx`) printing suggestions for a
-   few occasions/weathers against the demo closets.
+- `suggestOutfits(input)`: hard filters → item scores, best 8 per slot → templates
+  (`separates` = top + bottom + shoes, `one_piece` = set/saree/dress + shoes) → pairing rules
+  → optional layer/accessory only if the score rises ≥ 0.01 → outfit score (colour harmony,
+  formality, weather/fabric, freshness, preference, occasion colours; weighted mean) →
+  greedy 3 sharing ≤ 1 piece, each with its own main piece → 1–3 reasons + `features` for
+  `suggestion_events`. Everything tunable is in `config.ts` / `occasionRules.ts` (21 occasions).
+- Relaxation: repeat → formality ±1 → style families → weather, then earlier steps are
+  re-tightened if not needed; the note comes from the engine ("Not enough fresh tops for
+  college, so here's one you wore yesterday."). Status/archived/gym list/pairing: never.
+  `missing` text when nothing works ("No clean footwear for college.").
+- Seeded: jitter = mulberry32(seed + hash(outfit key)); Shuffle = new seed + `excludeKeys`
+  (shown main pieces rank 0.9×). `summariseWeather(hourly, occasion.hours)` for slice 6.
+- `toEngineItem(row)` (structural `ItemRow`, no Supabase import), `localIsoDate()`.
+- Speed: 0.1–4 ms per request on the 34-item demo closets (first, cold call ≈ 15 ms).
+- Demo closets: menswear-leaning and womenswear-leaning (34 items each, a few worn recently,
+  in laundry, at the istriwala, lent, stored). Profile + empty closet: "Load … closet" (ONE
+  insert, `is_demo`, "Demo" badge) / "Clear demo items" (hard delete after a confirm; own
+  items untouched). Headless Chrome on the local stack: 8/8 checks.
+- `npm run engine:demo` prints 7 scenarios × 2 closets + a Shuffle (fixed date and seed).
+- Tests: 249 Vitest in total. Bundle 205 KB gzip (+4 KB: demo data and panel; the engine
+  itself ships with slice 6).
+
+Slice 6 checklist (Today, PLAN.md slice table + changes 7, 13, 14):
+
+1. `WeatherProvider` interface in `src/lib/weather/` + Open-Meteo forecast (hourly temp /
+   apparent temp, humidity, precipitation probability; free, no key) → `summariseWeather`
+   with `rulesFor(occasion).hours`; weather card with the Open-Meteo attribution line; no
+   forecast (offline, > 16 days) = `weather: null` (the engine handles it).
+2. Today page: occasion picker (default `profile.default_occasion`), weather card, 3 outfit
+   cards (pieces with photos/colour tiles, reasons, relaxation `note`, `missing`), Shuffle
+   (new seed + shown keys). Engine input: `toEngineItem` on the items cache, wear history from
+   `wear_logs` + `wear_log_items` (last ~60 days), likes/skips from `suggestion_events`.
+3. Log every shown outfit to `suggestion_events` (`request_id` per screen of 3, rank, score,
+   `features`, `engine_version`, `source: 'today'`, action `shown`); Wore it / 👍 / Skip
+   update `action`/`acted_at`. Decide: skip logging outfits that contain demo items
+   (training data should be real clothes).
+4. "Wore it" → `log_wear()` RPC (once per day) → optimistic cache update → wash prompt for
+   `due_for_wash` items (washable slots only). "Log what I wore" = multi-select of clean items.
+5. Laundry flow (PLAN change 13): "Back from wash" sends `needsIroning` subcategories to
+   `at_ironing`, the rest to `clean`; istri → clean.
+6. Required tests: Today with a fake engine input (relaxation note shown), log_wear call,
+   suggestion_events rows. Check by hand with a demo closet in the browser.
 
 ## Hard constraints
 
@@ -131,7 +158,7 @@ config in `src/styles/index.css`, no tailwind.config.js) · vite-plugin-pwa 2.0 
 Query 5 · zod 4 · lucide-react 1.x · Vitest 5.1 (+ jsdom, Testing Library) · ESLint 10 +
 typescript-eslint 8 (`strictTypeChecked`) + react-hooks 7 · Prettier 3 (+ Tailwind class
 sorting) · Node 24 (`.nvmrc`) · supabase-js 2.119 · Supabase CLI 3.4 (devDependency; run
-via npm scripts or `npx supabase`). Postgres 17 locally.
+via npm scripts or `npx supabase`) · tsx 4 (runs `engine:demo`). Postgres 17 locally.
 
 ## Commands
 
@@ -151,6 +178,7 @@ via npm scripts or `npx supabase`). Postgres 17 locally.
 | `npm run db:test`                 | pgTAP tests in `supabase/tests/` against the LOCAL database     |
 | `npm run db:types`                | Regenerate `src/lib/supabase/database.types.ts` from LOCAL      |
 | `npm run db:push:prod -- --yes`   | Apply new migrations to the HOSTED (production) project         |
+| `npm run engine:demo`             | Print engine suggestions for the demo closets (no DB needed)    |
 
 ### Dev workflow (agreed)
 
@@ -179,8 +207,9 @@ src/
   components/ui shared presentational components (Button, PageHeader, EmptyState, …)
   hooks/        shared React hooks (useDebouncedValue)
   domain/       pure TS vocabulary: occasions, categories, colours (+ CIELAB maths), item
-                attributes, automatic item names
-  engine/       pure TS outfit engine (slice 5)
+                attributes, automatic item names, seeded random (mulberry32)
+  engine/       pure TS outfit engine: config, occasion rules, filters, scoring, reasons,
+                suggest(); demo/ = demo closets + `engine:demo` script
   lib/          adapters: env.ts, supabase/ (client, generated types), weather/ (geocoder),
                 photos/ (processing, colour detection, PhotoStore, signed-URL cache)
   test/         fakes (session, profile, item, query builder), supabaseMock, renderApp
@@ -310,6 +339,30 @@ docs/           BRIEF.md, PLAN.md, SETUP.md
   (we use declarative `<BrowserRouter>`), so the bottom nav is simply not there.
 - **The worker pool takes its worker factory and main-thread fallback as parameters**: the
   pool logic (reuse, fallback, dispose) is unit-tested with fake workers in Node.
+- **Engine = rules + weighted scores, not ML (yet)**: explainable reasons, works from item 1,
+  and every shown outfit logs its `features`, which become the XGBoost ranker's training data.
+- **Complementary/analogous colours use the artist's (RYB) wheel** from config; CIEDE2000
+  only decides "same colour". In CIELAB hue angles red and green are only ~100° apart.
+- **Relax, then re-tighten**: after relaxing in the agreed order, each earlier rule is
+  restored if outfits still exist. So no rule is broken for nothing, and every remaining
+  relaxation is needed by every outfit (the note is true for each).
+- **Pairing rules are hard and never relaxed** (`config.pairing`: kurta + shorts, saree +
+  sports shoes, what each layer may go over): a score can't express "blazer over a saree".
+- **Shoes and accessories: no style filter, ±1 formality slack**, off-style shoes score 0.6×:
+  juttis suit a wedding, sneakers with a kurta are normal at college.
+- **Interview = western formals first**, range 3–4 (5 is wedding wear); ethnic via relaxation.
+  Target users interview on campus and at companies.
+- **Diversity: each suggestion has its own top/one-piece** (not the same dress with other
+  shoes); Shuffle never repeats an outfit and ranks already-shown main pieces 0.9×.
+- **Jitter from hash(seed + outfit key)**, not from a shared RNG stream: results don't depend
+  on the order items arrive in, and the same seed always gives the same suggestions.
+- **No "first outing" reason; "Dressed right for …" only for dressy occasions**: in a new
+  closet everything is unworn, and "right for college" says nothing. Reasons rank by
+  weight × score × priority.
+- **The engine declares the row shape it reads (`ItemRow`)** instead of importing Supabase
+  types: engine/domain stay pure, and a real row matches structurally.
+- **Demo items are hard-deleted, not archived**: they aren't the user's clothes, and every
+  load/clear would leave 34 archived rows. Their wear-log rows go with them (FK cascade).
 
 ## Gotchas
 
@@ -334,8 +387,9 @@ docs/           BRIEF.md, PLAN.md, SETUP.md
 - Dev magic link: open Mailpit and click the link **in the same browser** as the form (the
   PKCE verifier is in that browser's localStorage). Mailpit: http://127.0.0.1:54324.
 - `@types/react` 19.3 deprecates `FormEvent`; use `SubmitEvent<HTMLFormElement>`.
-- JS bundle: 94 KB gzip after slice 1, 182 KB after slice 2, 196 KB after slice 3, **201 KB
-  after slice 4** (+ 3.9 KB gzip photo worker chunk, loaded only by bulk add)
+- JS bundle: 94 KB gzip after slice 1, 182 KB after slice 2, 196 KB after slice 3, 201 KB
+  after slice 4, **205 KB after slice 5** (+ 3.9 KB gzip photo worker chunk, loaded only by
+  bulk add)
   (supabase-js, zod; Vite warns about the 500 KB raw chunk). Slice 8: route-level code splitting, consider
   `zod/mini`; first load matters on Indian mobile data.
 - Supabase free projects pause after 7 days idle; free tier: 500 MB DB, 1 GB storage,
@@ -354,3 +408,9 @@ docs/           BRIEF.md, PLAN.md, SETUP.md
   no enums; declare fields explicitly.
 - Puppeteer: a page's Web Workers are in `page.workers()`, not `browser.targets()`.
 - Supabase image transformations are paid → thumbnails are made on the client.
+- `engine:demo` runs `tsx --tsconfig tsconfig.app.json`: the root tsconfig only has project
+  references, so without the flag tsx doesn't see the `@/` path alias.
+- `as const` config objects make values literal types: a boolean switch needs
+  `true as boolean`, or ESLint reports "unnecessary conditional" where it's read.
+- PowerShell 5.1 splits a native command's argument at embedded double quotes, so
+  `git commit -m @'…"Save & next"…'@` fails. Write the message to a file and `git commit -F`.

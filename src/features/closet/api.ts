@@ -6,6 +6,8 @@ import {
   type QueryClient,
 } from '@tanstack/react-query';
 import { useCallback } from 'react';
+import { localIsoDate } from '@/engine/dates';
+import { demoRows, type DemoClosetId } from '@/engine/demo/closets';
 import { useSession } from '@/features/auth/authContext';
 import { newPhotoPaths } from '@/lib/photos/paths';
 import { forgetPhotoPaths } from '@/lib/photos/photoUrls';
@@ -224,6 +226,57 @@ export function useArchiveItem() {
     onSuccess: (id) => {
       queryClient.setQueryData<Item[]>(itemKeys.all(userId), (items) =>
         items?.filter((item) => item.id !== id),
+      );
+    },
+  });
+}
+
+/** Inserts a demo closet (~30 photo-less items, `is_demo`) in one request. */
+export function useLoadDemoCloset() {
+  const userId = useSession().user.id;
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (closet: DemoClosetId) => {
+      const { data, error } = await supabase
+        .from('items')
+        .insert(demoRows(closet, localIsoDate()))
+        .select();
+      if (error) throw error;
+      return data;
+    },
+    onSuccess: (inserted) => {
+      queryClient.setQueryData<Item[]>(itemKeys.all(userId), (items) => [
+        ...inserted,
+        ...(items ?? []),
+      ]);
+    },
+  });
+}
+
+/**
+ * Deletes every demo item (not archive: they aren't the user's clothes, and archived copies would
+ * pile up with each load). A photo the user added to a demo item is removed from storage first.
+ */
+export function useClearDemoItems() {
+  const userId = useSession().user.id;
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async () => {
+      const cached = queryClient.getQueryData<Item[]>(itemKeys.all(userId)) ?? [];
+      const paths = cached
+        .filter((item) => item.is_demo)
+        .flatMap((item) => [item.photo_path, item.thumb_path])
+        .filter((path) => path !== null);
+      if (paths.length > 0) {
+        await supabasePhotoStore.remove(paths);
+        await forgetPhotoPaths(paths);
+      }
+      const { error } = await supabase.from('items').delete().eq('is_demo', true);
+      if (error) throw error;
+    },
+    onSuccess: () => {
+      queryClient.setQueryData<Item[]>(itemKeys.all(userId), (items) =>
+        items?.filter((item) => !item.is_demo),
       );
     },
   });
