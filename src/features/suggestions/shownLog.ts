@@ -1,10 +1,11 @@
 /**
- * Remembers which Today screens were already logged to `suggestion_events`, and how the user
- * reacted to each outfit, for the current day.
+ * Remembers which suggestion screens (Today and Plan) were already logged to
+ * `suggestion_events`, and how the user reacted to each outfit, for the current day.
  *
- * Why: Today re-runs the engine every time the tab is opened. With unchanged data it shows the
- * same three outfits again, and logging them again would fill the training data with duplicate
- * "shown" rows. A screen is identified by date + occasion + outfit keys (its "signature").
+ * Why: the screens re-run the engine every time they are opened. With unchanged data they show
+ * the same three outfits again, and logging them again would fill the training data with
+ * duplicate "shown" rows. A screen is identified by source + target date + occasion + outfit
+ * keys (its "signature"); `date` below is the day it was SHOWN, which decides when to forget.
  *
  * In localStorage (not sessionStorage) because an installed PWA is often killed and reopened
  * during the day. Only today's entries are kept; sign-out clears it.
@@ -26,7 +27,7 @@ interface Stored {
   screens: Record<string, StoredScreen>;
 }
 
-const STORAGE_KEY = 'wardrobe.today-log.v1';
+const STORAGE_KEY = 'wardrobe.shown-log.v1';
 
 /** Inserts in flight, so a second mount (React StrictMode, a quick tab switch) waits for them. */
 const pending = new Map<string, Promise<EventIds>>();

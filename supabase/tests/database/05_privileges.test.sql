@@ -3,7 +3,7 @@
 -- fails on a missing privilege and on an extra one (e.g. TRUNCATE, which ignores RLS).
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(13);
+select plan(15);
 
 select table_privs_are(
   'public', 'profiles', 'authenticated', array['SELECT', 'UPDATE'],
@@ -70,6 +70,16 @@ select is_empty(
 select ok(
   has_function_privilege('authenticated', 'public.log_wear(uuid[], date, text, uuid, text)', 'execute'),
   'signed-in users can call log_wear()'
+);
+
+select ok(
+  has_function_privilege('authenticated', 'public.save_plan(date, text, uuid[], text)', 'execute'),
+  'signed-in users can call save_plan()'
+);
+
+select ok(
+  has_function_privilege('authenticated', 'public.delete_plan(uuid)', 'execute'),
+  'signed-in users can call delete_plan()'
 );
 
 select * from finish();

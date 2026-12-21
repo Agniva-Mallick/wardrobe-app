@@ -7,6 +7,7 @@ import { BulkAddPage } from '@/features/closet/BulkAddPage';
 import { ClosetPage } from '@/features/closet/ClosetPage';
 import { EditItemPage } from '@/features/closet/EditItemPage';
 import { ItemDetailPage } from '@/features/closet/ItemDetailPage';
+import { NewPlanPage } from '@/features/plan/NewPlanPage';
 import { PlanPage } from '@/features/plan/PlanPage';
 import { OnboardingPage } from '@/features/profile/OnboardingPage';
 import { ProfilePage } from '@/features/profile/ProfilePage';
@@ -45,6 +46,7 @@ export function AppRoutes() {
             <Route path="closet/:itemId" element={<ItemDetailPage />} />
             <Route path="closet/:itemId/edit" element={<EditItemPage />} />
             <Route path="plan" element={<PlanPage />} />
+            <Route path="plan/new" element={<NewPlanPage />} />
             <Route path="profile" element={<ProfilePage />} />
             <Route path="*" element={<NotFoundPage />} />
           </Route>

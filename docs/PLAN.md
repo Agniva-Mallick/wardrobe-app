@@ -120,6 +120,20 @@ As built (slice 6, 2026-12-15):
 - A Today screen is logged once per day (same date + occasion + outfits = same screen).
 - "Log what I wore" can log today or yesterday.
 
+As built (slice 7, 2026-12-21):
+
+- **Typical weather** = the same date in the latest full year **± 3 days** (7 samples per
+  hour), from Open-Meteo's archive API. Rain chance = share of those days with ≥ 0.1 mm in
+  that hour. Forecast up to today + 15; a missing forecast for a later day also falls back.
+- **Saving a plan** = `save_plan()` (one transaction: outfit `planned` + pieces with
+  role = slot + event). `delete_plan()` keeps an outfit a wear log points at.
+- **Laundry counts as back** for a plan 3 or more days ahead (wash, istriwala); lent and
+  stored items never do.
+- **Reserved items:** Today penalises pieces of plans from today to today + 2; a new plan
+  penalises pieces of other plans within ± 2 days of its date.
+- Plan screens are logged with `source = 'plan'`, `target_date` = event date and
+  `weather.kind` (`forecast`/`typical`); saving sets the action to `liked`.
+
 ## Slices
 
 | #   | Slice                                                                                                                                                                                                       |

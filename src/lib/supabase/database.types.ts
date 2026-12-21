@@ -159,10 +159,16 @@ isOneToOne: false
             [_ in never]: never
           }
           Functions: {
-            "log_wear":
+            "delete_plan":
+{ Args: { "p_event_id": string }; Returns: undefined
+                           },
+"log_wear":
 { Args: { "p_item_ids": (string)[],"p_note"?: string,"p_occasion"?: string,"p_outfit_id"?: string,"p_worn_on": string }; Returns: {
               "due_for_wash": (string)[],"wear_log_id": string
             }[]
+                           },
+"save_plan":
+{ Args: { "p_event_date": string,"p_item_ids": (string)[],"p_occasion": string,"p_title"?: string }; Returns: string
                            }
           }
           Enums: {

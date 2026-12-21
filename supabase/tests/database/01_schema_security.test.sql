@@ -2,7 +2,7 @@
 -- slice without RLS / with a mutable search_path fails here even if nobody wrote a test for it.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(10);
+select plan(11);
 
 select is_empty(
   $$ select c.relname
@@ -57,6 +57,17 @@ select is(
 select ok(
   not has_function_privilege('anon', 'public.log_wear(uuid[], date, text, uuid, text)', 'execute'),
   'anon cannot call log_wear()'
+);
+
+-- Generic, so a function added later is covered too. Trigger functions can't be called
+-- directly anyway ("can only be called as triggers").
+select is_empty(
+  $$ select p.proname from pg_proc p
+     join pg_namespace n on n.oid = p.pronamespace
+     where n.nspname = 'public'
+       and p.prorettype <> 'trigger'::regtype
+       and has_function_privilege('anon', p.oid, 'execute') $$,
+  'anon cannot call any function in public'
 );
 
 select ok(

@@ -3,11 +3,18 @@ import { cleanup, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { addDays, localIsoDate } from '@/engine/dates';
+import { suggestOutfits } from '@/engine/suggest';
 import type { Item } from '@/lib/supabase/types';
 import type { DayForecast } from '@/lib/weather/types';
-import { authStates, fakeItem, fakeProfile, fakeQuery, type QueryCall } from '@/test/fakes';
+import { authStates, fakeItem, fakeProfile } from '@/test/fakes';
 import { renderApp } from '@/test/renderApp';
-import { forgetShownScreens } from './shownLog';
+import {
+  collegeCloset,
+  planRow,
+  routeTables as routeTablesFor,
+  western,
+} from '@/test/suggestionTables';
+import { forgetShownScreens } from '@/features/suggestions/shownLog';
 
 const mock = await vi.hoisted(async () => {
   const { createSupabaseMock } = await import('@/test/supabaseMock');
@@ -15,14 +22,22 @@ const mock = await vi.hoisted(async () => {
 });
 vi.mock('@/lib/supabase/client', () => ({ supabase: mock.client }));
 
+// The real engine, watched: lets a test see what Today passed in (reserved items).
+vi.mock('@/engine/suggest', async (importOriginal) => {
+  const actual: { suggestOutfits: typeof suggestOutfits } = await importOriginal();
+  return { ...actual, suggestOutfits: vi.fn(actual.suggestOutfits) };
+});
+
 // No test talks to Open-Meteo: the provider is replaced by a fake.
 const weather = vi.hoisted(() => ({
   forecastDay: vi.fn<() => Promise<DayForecast | null>>(),
+  pastDays: vi.fn<() => Promise<DayForecast[]>>(),
 }));
 vi.mock('@/lib/weather/openMeteoForecast', () => ({
   openMeteoForecast: {
     attribution: { label: 'Weather data by Open-Meteo.com', url: 'https://open-meteo.com/' },
     forecastDay: weather.forecastDay,
+    pastDays: weather.pastDays,
   },
 }));
 
@@ -38,48 +53,8 @@ const mildDay: DayForecast = {
   })),
 };
 
-/** Every `from(table)` call gets its own fake query; results depend on what was called. */
-function routeTables({ wearLogs = [] as unknown[] } = {}) {
-  const queries: Record<string, QueryCall[][]> = {};
-  mock.from.mockImplementation((table: string) => {
-    const { query, calls } = fakeQuery((made) => {
-      const first = made[0]?.method;
-      if (table === 'suggestion_events' && first === 'insert') {
-        const rows = made[0]?.args[0] as { rank: number }[];
-        return {
-          data: rows.map((row) => ({ id: `ev-${String(row.rank)}`, rank: row.rank })),
-          error: null,
-        };
-      }
-      if (table === 'wear_logs') return { data: wearLogs, error: null };
-      return { data: first === 'select' || first === 'update' ? [] : null, error: null };
-    });
-    (queries[table] ??= []).push(calls);
-    return query;
-  });
-  return {
-    callsTo: (table: string, method: string) =>
-      (queries[table] ?? []).filter((calls) => calls[0]?.method === method),
-  };
-}
-
-const western = (overrides: Partial<Item>) =>
-  fakeItem({ style_family: 'western', formality: 2, ...overrides });
-
-/** Enough for three different college outfits. */
-function collegeCloset(): Item[] {
-  return [
-    western({ category: 'top', subcategory: 'shirt', colors: ['white'], formality: 3 }),
-    western({ category: 'top', subcategory: 'polo', colors: ['navy'] }),
-    western({ category: 'top', subcategory: 't_shirt', colors: ['grey'] }),
-    western({ category: 'bottom', subcategory: 'jeans', colors: ['denim'], fabric: 'denim' }),
-    western({ category: 'bottom', subcategory: 'chinos', colors: ['beige'], formality: 3 }),
-    western({ category: 'bottom', subcategory: 'trousers', colors: ['black'], formality: 3 }),
-    western({ category: 'footwear', subcategory: 'sneakers', colors: ['white'], fabric: null }),
-    western({ category: 'footwear', subcategory: 'loafers', colors: ['brown'], fabric: 'leather' }),
-    western({ category: 'footwear', subcategory: 'sandals', colors: ['black'], fabric: null }),
-  ];
-}
+const routeTables = (tables: Parameters<typeof routeTablesFor>[1] = {}) =>
+  routeTablesFor(mock, tables);
 
 function renderToday(items: Item[], path = '/today') {
   return renderApp(path, { auth: authStates.signedIn(), profile: fakeProfile(), items });
@@ -88,9 +63,11 @@ function renderToday(items: Item[], path = '/today') {
 const outfits = () => screen.findAllByRole('article', { name: /^Outfit \d$/ });
 
 beforeEach(() => {
+  vi.mocked(suggestOutfits).mockClear();
   mock.from.mockReset();
   mock.rpc.mockReset();
   weather.forecastDay.mockResolvedValue(mildDay);
+  weather.pastDays.mockResolvedValue([]);
 });
 afterEach(() => {
   cleanup();
@@ -282,6 +259,49 @@ describe('TodayPage', () => {
 
     expect(await outfits()).toHaveLength(3);
     expect(screen.getByText(/No forecast right now/)).toBeTruthy();
+  });
+
+  it("shows today's plan at the top; Wore it logs the planned outfit", async () => {
+    const user = userEvent.setup();
+    const items = collegeCloset();
+    const [shirt, , , jeans, , , sneakers] = items;
+    if (!shirt || !jeans || !sneakers) throw new Error('closet');
+    routeTables({
+      plans: [planRow('p1', today, [shirt, jeans, sneakers], { title: 'Team dinner' })],
+    });
+    mock.rpc.mockResolvedValue({ data: [{ wear_log_id: 'log-1', due_for_wash: [] }], error: null });
+    renderToday(items);
+
+    const planned = await screen.findByRole('article', { name: 'Planned: Team dinner' });
+    expect(within(planned).getAllByRole('listitem')).toHaveLength(3);
+    await user.click(within(planned).getByRole('button', { name: 'Wore it' }));
+
+    expect(await within(planned).findByText('Logged for today')).toBeTruthy();
+    expect(mock.rpc).toHaveBeenCalledWith('log_wear', {
+      p_item_ids: [shirt.id, jeans.id, sneakers.id],
+      p_worn_on: today,
+      p_occasion: 'party',
+      p_outfit_id: 'outfit-p1',
+    });
+  });
+
+  it('ranks pieces planned for the next 2 days lower', async () => {
+    const items = collegeCloset();
+    const [shirt, polo] = items;
+    if (!shirt || !polo) throw new Error('closet');
+    routeTables({
+      plans: [
+        planRow('soon', addDays(today, 2), [shirt]),
+        planRow('later', addDays(today, 3), [polo]),
+      ],
+    });
+    renderToday(items);
+
+    expect(await outfits()).toHaveLength(3);
+    // The engine applies the penalty (suggest.test.ts); Today passes only the near plan's items.
+    expect(vi.mocked(suggestOutfits)).toHaveBeenCalledWith(
+      expect.objectContaining({ reservedItemIds: [shirt.id] }),
+    );
   });
 
   it('back from the wash: ironing items go to the istriwala, the rest to the closet', async () => {

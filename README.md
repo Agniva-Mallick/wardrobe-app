@@ -7,11 +7,14 @@ It knows what's in the laundry, at the istriwala or lent to a friend, and avoids
 **Status:** Phase 1 (MVP). Done: app shell + installable PWA, database + sign-in + onboarding
 (built and tested locally; first deploy pending), the closet (add with photo, automatic
 colours, tagging, search and filters, laundry/istriwala/lent status, edit, delete), bulk add
-(pick many photos, tag them card by card), the outfit engine (rule-based, with reasons) and
-the Today screen (pick an occasion, see the weather and three outfits, Wore it / Like / Skip /
-Shuffle, "Log what I wore", wash reminders, laundry → istriwala → closet). No clothes yet?
-"Load demo closet" on Today or Profile, or `npm run engine:demo`. Next: planning outfits for
-future events. See [docs/PLAN.md](docs/PLAN.md) for the roadmap.
+(pick many photos, tag them card by card), the outfit engine (rule-based, with reasons), the
+Today screen (pick an occasion, see the weather and three outfits, Wore it / Like / Skip /
+Shuffle, "Log what I wore", wash reminders, laundry → istriwala → closet) and Plan (pick a
+date up to a year ahead and an occasion, get three outfits with the forecast or the typical
+weather for those dates, save one; upcoming plans warn about pieces in the wash or lent; a
+plan for today shows at the top of Today). No clothes yet? "Load demo closet" on Today or
+Profile, or `npm run engine:demo`. Next: hardening (install, privacy page, stats, speed).
+See [docs/PLAN.md](docs/PLAN.md) for the roadmap.
 
 Weather data by [Open-Meteo.com](https://open-meteo.com/) (free for non-commercial use).
 
@@ -139,12 +142,14 @@ sign in on http://localhost:5173 first, or use Google once it's configured.
 ```
 src/
   app/            routes, providers, layout, bottom nav, brand (name/colours)
-  features/       auth, today, closet, plan, profile
+  features/       auth, today, closet, plan, profile; suggestions/ = what Today and Plan
+                  share (screen snapshot, weather hooks, logging, outfit card parts)
   components/ui/  shared UI pieces
   hooks/          shared React hooks
   domain/         pure TS: occasions, clothing categories, colours, item attributes
   engine/         pure TS outfit engine (no React/Supabase; enforced by ESLint); demo closets
-  lib/            adapters: env, Supabase client + types, weather (geocoding, forecast), photos
+  lib/            adapters: env, Supabase client + types, weather (geocoding, forecast,
+                  typical weather from the archive), photos
                   (on-device resize/re-encode, colour detection, storage, signed URLs)
   test/           test helpers
   styles/         Tailwind entry + design tokens

@@ -58,4 +58,14 @@ export interface WeatherProvider {
    * for that day (too far ahead or too far back); throws on network/server errors.
    */
   forecastDay(place: Coordinates, date: string, signal?: AbortSignal): Promise<DayForecast | null>;
+  /**
+   * What the weather WAS on past days `start`…`end` (inclusive), one entry per day with data.
+   * `rainChance` is 0 or 100 per hour (did it rain). Used for "typical weather" (typical.ts).
+   */
+  pastDays(
+    place: Coordinates,
+    start: string,
+    end: string,
+    signal?: AbortSignal,
+  ): Promise<DayForecast[]>;
 }

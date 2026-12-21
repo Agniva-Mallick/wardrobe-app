@@ -1,14 +1,15 @@
 import { CloudOff, CloudRain, CloudSun, Sun, ThermometerSnowflake } from 'lucide-react';
 import type { OccasionId } from '@/domain/occasions';
 import { rulesFor } from '@/engine/occasionRules';
-import type { DayForecast } from '@/lib/weather/types';
 import { weatherProvider } from './api';
-import { hoursLabel, weatherSummary, type WeatherSummary } from './todayData';
+import { hoursLabel, weatherSummary, type DayWeather, type WeatherSummary } from './suggestionData';
 
 interface WeatherCardProps {
   occasion: OccasionId;
   city: string | null;
-  forecast: { data: DayForecast | null | undefined; isLoading: boolean };
+  weather: { data: DayWeather | null | undefined; isLoading: boolean };
+  /** What to say when there's no weather at all. */
+  emptyText?: string;
 }
 
 function WeatherIcon({ summary }: { summary: WeatherSummary }) {
@@ -20,13 +21,18 @@ function WeatherIcon({ summary }: { summary: WeatherSummary }) {
 }
 
 /** The weather during the occasion's hours: the same window the engine dresses you for. */
-export function WeatherCard({ occasion, city, forecast }: WeatherCardProps) {
+export function WeatherCard({
+  occasion,
+  city,
+  weather,
+  emptyText = "No forecast right now, so these suggestions don't account for the weather.",
+}: WeatherCardProps) {
   const rules = rulesFor(occasion);
-  const summary = weatherSummary(forecast.data, rules.hours);
+  const summary = weatherSummary(weather.data, rules.hours);
   // The engine only looks at these hours (a sangeet's evening, not the afternoon heat).
   const when = `For ${rules.phrase}, ${hoursLabel(rules.hours)}`;
 
-  if (forecast.isLoading) {
+  if (weather.isLoading) {
     return (
       <section
         aria-busy="true"
@@ -43,7 +49,7 @@ export function WeatherCard({ occasion, city, forecast }: WeatherCardProps) {
         className="flex items-center gap-3 rounded-2xl border border-stone-200 bg-white p-4 text-sm text-stone-600"
       >
         <CloudOff aria-hidden className="size-6 shrink-0 text-stone-400" />
-        <p>No forecast right now, so these suggestions don&apos;t account for the weather.</p>
+        <p>{emptyText}</p>
       </section>
     );
   }
@@ -62,6 +68,12 @@ export function WeatherCard({ occasion, city, forecast }: WeatherCardProps) {
       <div className="flex items-start gap-3">
         <WeatherIcon summary={summary} />
         <div className="min-w-0">
+          {weather.data?.kind === 'typical' ? (
+            // Never pass last year's numbers off as a forecast.
+            <p className="text-xs font-semibold tracking-wide text-amber-800 uppercase">
+              Typical weather · not a forecast
+            </p>
+          ) : null}
           <p className="text-lg font-semibold">
             {range}
             {feels ? (

@@ -58,6 +58,45 @@ describe('openMeteoForecast', () => {
     ).rejects.toThrow('HTTP 503');
   });
 
+  it('reads past days from the archive, rain as 0 or 100 per hour', async () => {
+    const fetchFn = vi.fn<(url: string) => Promise<Response>>(() =>
+      Promise.resolve(
+        jsonResponse({
+          hourly: {
+            time: ['2025-12-24T18:00', '2025-12-24T19:00', '2025-12-25T18:00'],
+            temperature_2m: [20, 19, 22],
+            apparent_temperature: [19, 18, 21],
+            relative_humidity_2m: [60, 65, 55],
+            precipitation: [0, 0.4, null],
+          },
+        }),
+      ),
+    );
+
+    const days = await createOpenMeteoForecast(fetchFn).pastDays(
+      kolkata,
+      '2025-12-24',
+      '2025-12-25',
+    );
+
+    const url = new URL(fetchFn.mock.calls[0]?.[0] ?? '');
+    expect(url.origin).toBe('https://archive-api.open-meteo.com');
+    expect(url.searchParams.get('hourly')).toContain('precipitation');
+    expect(days).toEqual([
+      {
+        date: '2025-12-24',
+        hours: [
+          { hour: 18, temperatureC: 20, feelsLikeC: 19, humidity: 60, rainChance: 0 },
+          { hour: 19, temperatureC: 19, feelsLikeC: 18, humidity: 65, rainChance: 100 },
+        ],
+      },
+      {
+        date: '2025-12-25',
+        hours: [{ hour: 18, temperatureC: 22, feelsLikeC: 21, humidity: 55, rainChance: 0 }],
+      },
+    ]);
+  });
+
   it('credits Open-Meteo', () => {
     expect(createOpenMeteoForecast().attribution.url).toBe('https://open-meteo.com/');
   });

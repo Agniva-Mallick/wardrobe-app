@@ -8,9 +8,11 @@
 @theme inline {
   --color-brand-50: var(--color-teal-50);
   --color-brand-100: var(--color-teal-100);
+  --color-brand-300: var(--color-teal-300);
   --color-brand-600: var(--color-teal-600);
   --color-brand-700: var(--color-teal-700);
   --color-brand-800: var(--color-teal-800);
+  --color-brand-900: var(--color-teal-900);
 }
 
 @layer base {

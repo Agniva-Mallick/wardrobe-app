@@ -1,6 +1,6 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState, type ReactNode } from 'react';
-import { forgetShownScreens } from '@/features/today/shownLog';
+import { forgetShownScreens } from '@/features/suggestions/shownLog';
 import { forgetCachedPhotos } from '@/lib/photos/photoUrls';
 import { supabase } from '@/lib/supabase/client';
 import { AuthContext, type AuthState } from './authContext';

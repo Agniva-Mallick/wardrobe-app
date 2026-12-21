@@ -6,17 +6,23 @@ import { ButtonLink } from '@/components/ui/ButtonLink';
 import { PageHeader } from '@/components/ui/PageHeader';
 import type { OccasionId } from '@/domain/occasions';
 import { itemDisplayName } from '@/domain/itemName';
-import { localIsoDate } from '@/engine/dates';
+import { addDays, localIsoDate } from '@/engine/dates';
 import { DemoClosetPanel } from '@/features/closet/DemoClosetPanel';
+import { usePlans } from '@/features/plan/api';
+import { reservedItemIds } from '@/features/plan/planData';
 import { useProfile } from '@/features/profile/api';
+import { useLogShownSuggestions } from '@/features/suggestions/api';
+import { OccasionSelect } from '@/features/suggestions/OccasionSelect';
+import { defaultOccasion } from '@/features/suggestions/suggestionData';
+import {
+  useSuggestionScreen,
+  type ScreenRequest,
+} from '@/features/suggestions/useSuggestionScreen';
+import { WeatherCard } from '@/features/suggestions/WeatherCard';
 import type { Item, Profile } from '@/lib/supabase/types';
-import { useLogShownSuggestions } from './api';
 import { LaundryCard } from './LaundryCard';
-import { OccasionSelect } from './OccasionSelect';
 import { OutfitCard } from './OutfitCard';
-import { defaultOccasion } from './todayData';
-import { useTodayScreen, type ScreenRequest } from './useTodayScreen';
-import { WeatherCard } from './WeatherCard';
+import { PlannedTodayCard } from './PlannedTodayCard';
 
 const dateFormat = new Intl.DateTimeFormat('en-IN', {
   weekday: 'long',
@@ -42,7 +48,21 @@ function Today({ profile }: { profile: Profile }) {
   const request: ScreenRequest =
     shuffle.occasion === occasion ? shuffle : { occasion, round: 0, seenKeys: [] };
 
-  const { screen, items, history, forecast } = useTodayScreen(profile, date, request);
+  // Plans for today and the next 2 days: their pieces rank lower (×0.6) in today's outfits.
+  const plans = usePlans(date);
+  const reserved = plans.isLoading
+    ? undefined
+    : reservedItemIds(plans.data ?? [], date, addDays(date, 2));
+  const plannedToday = (plans.data ?? []).filter((plan) => plan.date === date);
+
+  const { screen, items, history, weather } = useSuggestionScreen({
+    source: 'today',
+    profile,
+    today: date,
+    date,
+    request,
+    reservedItemIds: reserved,
+  });
   useLogShownSuggestions(screen);
 
   const all = items.data ?? [];
@@ -61,21 +81,32 @@ function Today({ profile }: { profile: Profile }) {
     });
   }
 
-  const wornToday = uniqueItems(
+  const wornTodayIds = new Set(
     (history.data ?? []).filter((wear) => wear.wornOn === date).map((wear) => wear.itemId),
-    itemsById,
   );
+  const wornToday = uniqueItems([...wornTodayIds], itemsById);
 
   return (
     <>
       <PageHeader title="Today" subtitle={dateFormat.format(now)} />
 
       <div className="space-y-3">
+        {plannedToday.map((plan) => (
+          <PlannedTodayCard
+            key={plan.id}
+            plan={plan}
+            today={date}
+            itemsById={itemsById}
+            alreadyWorn={
+              plan.itemIds.length > 0 && plan.itemIds.every((id) => wornTodayIds.has(id))
+            }
+          />
+        ))}
         <OccasionSelect value={occasion} onChange={changeOccasion} />
-        <WeatherCard occasion={occasion} city={profile.city} forecast={forecast} />
+        <WeatherCard occasion={occasion} city={profile.city} weather={weather} />
 
         {wornToday.length > 0 ? (
-          <p className="text-brand-900 flex items-start gap-2 rounded-xl bg-brand-50 px-3 py-2 text-sm">
+          <p className="flex items-start gap-2 rounded-xl bg-brand-50 px-3 py-2 text-sm text-brand-900">
             <CalendarCheck aria-hidden className="mt-0.5 size-4 shrink-0" />
             <span>
               <span className="font-medium">Logged today:</span>{' '}

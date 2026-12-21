@@ -11,10 +11,11 @@ import { addDays, localIsoDate } from '@/engine/dates';
 import { useItems } from '@/features/closet/api';
 import { ItemPhoto } from '@/features/closet/ItemPhoto';
 import { useProfile } from '@/features/profile/api';
+import { OccasionSelect } from '@/features/suggestions/OccasionSelect';
+import { defaultOccasion } from '@/features/suggestions/suggestionData';
 import type { Item } from '@/lib/supabase/types';
 import { useLogWear } from './api';
-import { OccasionSelect } from './OccasionSelect';
-import { defaultOccasion, washPromptIds } from './todayData';
+import { washPromptIds } from './todayData';
 import { WashPrompt } from './WashPrompt';
 
 type Day = 'today' | 'yesterday';
