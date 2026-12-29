@@ -1,6 +1,6 @@
 import { CalendarHeart, CalendarPlus, Check } from 'lucide-react';
-import { useState } from 'react';
-import { useLocation } from 'react-router';
+import { useEffect, useState } from 'react';
+import { useLocation, useNavigate } from 'react-router';
 import { Button } from '@/components/ui/Button';
 import { ButtonLink } from '@/components/ui/ButtonLink';
 import { EmptyState } from '@/components/ui/EmptyState';
@@ -17,7 +17,17 @@ export function PlanPage() {
   const items = useItems();
   const itemsById = new Map((items.data ?? []).map((item) => [item.id, item]));
   // Set by "Save this outfit" (NewPlanPage) for a one-line confirmation.
-  const savedPlanId = (useLocation().state as { savedPlanId?: string } | null)?.savedPlanId;
+  const location = useLocation();
+  const navigate = useNavigate();
+  // Kept in component state, then wiped from the history entry: otherwise the browser keeps
+  // router state across reloads and "Plan saved." would show again on every refresh.
+  const [savedPlanId] = useState(
+    () => (location.state as { savedPlanId?: string } | null)?.savedPlanId,
+  );
+  const hasState = location.state !== null;
+  useEffect(() => {
+    if (hasState) void navigate('.', { replace: true, state: null });
+  }, [hasState, navigate]);
 
   const newPlan = (
     <ButtonLink to="/plan/new" size="sm">

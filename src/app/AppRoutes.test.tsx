@@ -1,8 +1,9 @@
 // @vitest-environment jsdom
-import { cleanup, screen } from '@testing-library/react';
+import { cleanup, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { authStates, fakeProfile } from '@/test/fakes';
+import { addDays, localIsoDate } from '@/engine/dates';
+import { authStates, fakeItem, fakeProfile } from '@/test/fakes';
 import { renderApp } from '@/test/renderApp';
 
 vi.mock('@/lib/supabase/client', () => ({
@@ -21,6 +22,14 @@ describe('auth routing', () => {
   it('shows a loading screen while the saved session is restored', () => {
     renderApp('/today', { auth: authStates.loading });
     expect(screen.getByRole('status').textContent).toContain('Loading');
+  });
+
+  it('shows the privacy page to signed-out visitors, linked from sign-in', async () => {
+    const user = userEvent.setup();
+    renderApp('/sign-in', { auth: authStates.signedOut });
+    await user.click(screen.getByRole('link', { name: 'Privacy' }));
+    expect(await screen.findByRole('heading', { level: 1, name: 'Privacy' })).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'Your photos' })).toBeTruthy();
   });
 
   it('sends signed-out visitors to the sign-in page', () => {
@@ -91,6 +100,27 @@ describe('app shell (signed in, onboarded)', () => {
     expect(screen.getByText('Kolkata, West Bengal')).toBeTruthy();
     expect(screen.getByText('asha@example.com')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Sign out' })).toBeTruthy();
+  });
+
+  it('shows closet stats on the profile: counts, most worn, forgotten and lent', () => {
+    const today = localIsoDate();
+    renderApp('/profile', {
+      ...signedIn(),
+      items: [
+        fakeItem({ name: 'Navy kurta', wear_count: 7, last_worn_on: addDays(today, -2) }),
+        fakeItem({ name: 'Old shirt', wear_count: 1, last_worn_on: addDays(today, -90) }),
+        fakeItem({ name: 'Red saree', category: 'one_piece', subcategory: 'saree' }),
+        fakeItem({ name: 'Blue kurta', status: 'lent', lent_to: 'Arjun' }),
+      ],
+    });
+    const stats = screen.getByRole('region', { name: 'Your closet' });
+    expect(stats.textContent).toContain('4 items · 1 worn in the last 30 days');
+    expect(within(stats).getByRole('list', { name: 'Items per type' }).textContent).toBe(
+      '3Tops1Sets',
+    );
+    expect(within(stats).getByRole('link', { name: /Navy kurta\s*7 wears/ })).toBeTruthy();
+    expect(within(stats).getByRole('link', { name: /Old shirt\s*since/ })).toBeTruthy();
+    expect(within(stats).getByRole('link', { name: /Blue kurta\s*to Arjun/ })).toBeTruthy();
   });
 
   it('shows a not-found page with the tab bar for unknown URLs', () => {

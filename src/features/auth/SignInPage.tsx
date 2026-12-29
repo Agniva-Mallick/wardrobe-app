@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Navigate } from 'react-router';
+import { Link, Navigate } from 'react-router';
 import { brand } from '@/app/brand';
 import { Button } from '@/components/ui/Button';
 import { supabase } from '@/lib/supabase/client';
@@ -57,7 +57,10 @@ export function SignInPage() {
       ) : null}
 
       <p className="mt-6 text-xs text-stone-500">
-        We only use your name and email address from Google. Your photos stay private to you.
+        We only use your name and email address from Google. Your photos stay private to you.{' '}
+        <Link to="/privacy" className="underline underline-offset-2 hover:text-stone-700">
+          Privacy
+        </Link>
       </p>
 
       {/* Vite replaces import.meta.env.DEV with `false` in `npm run build`, so the bundler

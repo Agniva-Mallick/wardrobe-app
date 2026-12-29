@@ -1,4 +1,4 @@
-import { z } from 'zod';
+import { z } from 'zod/mini';
 import type { Geocoder, Place } from './types';
 
 const ENDPOINT = 'https://geocoding-api.open-meteo.com/v1/search';
@@ -6,19 +6,19 @@ const ENDPOINT = 'https://geocoding-api.open-meteo.com/v1/search';
 // Only the fields we use. Open-Meteo omits `results` entirely when nothing matches, and leaves out
 // admin1/country for some places, so those are optional.
 const responseSchema = z.object({
-  results: z
-    .array(
+  results: z.optional(
+    z.array(
       z.object({
         id: z.number(),
         name: z.string(),
         latitude: z.number(),
         longitude: z.number(),
-        country_code: z.string().optional(),
-        country: z.string().optional(),
-        admin1: z.string().optional(),
+        country_code: z.optional(z.string()),
+        country: z.optional(z.string()),
+        admin1: z.optional(z.string()),
       }),
-    )
-    .optional(),
+    ),
+  ),
 });
 
 type FetchFn = (input: string, init?: RequestInit) => Promise<Response>;

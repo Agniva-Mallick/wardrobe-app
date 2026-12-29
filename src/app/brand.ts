@@ -14,4 +14,9 @@ export const brand = {
   themeColor: '#0f766e',
   /** Tailwind stone-50, the app background. */
   backgroundColor: '#fafaf9',
+  /**
+   * Where users can ask for their account to be deleted (shown on the privacy page). Set this
+   * before the first public release; a real address, not a personal one you'd mind publishing.
+   */
+  contactEmail: null as string | null,
 } as const;

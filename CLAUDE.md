@@ -14,8 +14,9 @@ and young professionals, any gender.
 
 **Phase 1: slice 1 done (2026-11-25). Slice 2 done LOCALLY (2026-12-05, pushed 2026-12-11);
 its deploy steps are still open (below). Slices 3 (closet), 4 (bulk add), 5 (outfit engine)
-and 6 (Today) done and verified locally (2026-12-15); slice 7 (Plan) done 2026-12-21.
-Next: slice 8 (hardening).**
+and 6 (Today) done and verified locally (2026-12-15); slice 7 (Plan) done 2026-12-21;
+slice 8 (hardening) done 2026-12-29. Phase 1 code is complete; what's left is the owner's
+deploy (below) and the post-deploy checklist at the end of this section.**
 
 Note: commit `1221753` contains slice 6 but carries slice 5's message (a commit-message file
 mix-up). Fixing it needs an amend + force-push of `main`: only with the owner's OK.
@@ -193,23 +194,60 @@ Slice 7 done (Plan, `/plan` + `/plan/new`), headless Chrome on the local stack a
   weather on the page, planned-today card, reserved ids passed to the engine). Shared test
   helpers in `src/test/suggestionTables.ts`. Bundle **224 KB gzip** (+4 KB).
 
-Slice 8 checklist (hardening, PLAN.md slice table):
+Slice 8 done (hardening), checked on the PRODUCTION build (`npm run preview`, service worker
+on) in headless Chrome at 360px: 12/12 checks; Lighthouse (mobile) 100/100/100/100 on
+sign-in, privacy, Today, Closet, New plan and Profile; Chrome reports no installability
+errors:
 
-1. Route-level code splitting (`React.lazy` per tab; bulk add, Plan, item pages) and check
-   `zod/mini`: first load matters on Indian mobile data (224 KB gzip today).
-2. PWA install: Android (Chrome install prompt, icons, splash, offline shell) and an iOS
-   Safari check (add to home screen, safe areas, JPEG fallback). Needs the deploy (owner
-   steps above) for a real phone over HTTPS.
-3. Privacy page (what is stored, photos never leave Supabase, EXIF stripped, Open-Meteo gets
-   rounded city coordinates only, how to delete data) linked from Profile and sign-in.
-4. Closet stats on Profile (items per slot, most/least worn, never worn, cost-free: from the
-   cached closet + wear history).
-5. Lighthouse (mobile) on `npm run preview`: performance, accessibility, best practices,
-   PWA; fix what's cheap.
-6. README deploy section checked end to end; stretch: delete account (Edge Function with the
-   service role, server-side only) after asking the owner.
-7. Small leftovers: "Plan saved." reappears after a reload (router state survives in
-   history); Supabase CLI 3.4 → 3.7 (check `config.jsonc` still loads).
+- Code splitting: every page behind sign-in is `lazyPage(() => import(…), 'Name')`
+  (`src/app/lazyPage.ts`, named exports kept); tab pages suspend inside `AppLayout` (bottom
+  nav stays), full-screen pages at the top. Library chunks via rolldown `codeSplitting.groups`
+  (`react`, `supabase`, `vendor`; icons left automatic): their hashes don't change between
+  app builds (checked), so an update re-downloads only app chunks. First load (sign-in):
+  **224 → 167 KB gzip** (index 10.5 + vendor 18 + supabase 56 + react 82); pages are
+  1–9 KB chunks. The sign-in page loads no page chunk (checked).
+- `zod` → `zod/mini` (3 small schemas): 81 KB → 18 KB minified.
+- `ErrorBoundary` + `PageError` ("This page couldn't open" + Reload) around routes, keyed by
+  path inside the layout: a crash or a chunk that fails to download no longer blanks the
+  app. Checked by aborting `PlanPage-*.js`; the tab bar keeps working.
+- Offline: a never-opened tab still opens (all 56 files precached; queries pause offline, so
+  data areas show their skeleton). Precache duplicates removed (`includeAssets` +
+  `includeManifestIcons: false`; 63 → 56 entries).
+- Privacy page `/privacy` (public, lazy), linked from sign-in and Profile: what is stored,
+  who sees it, photos (re-encoded, no AI services), what leaves the phone (Open-Meteo:
+  rounded coordinates, city search text), on-device data, deletion. `brand.contactEmail`
+  (null) adds the "email us to delete everything" line once set.
+- Profile "Your closet" stats (`statsData.ts`, pure + tests; `ClosetStats.tsx`): items per
+  slot, worn in the last 30 days, most worn, not worn in 60 days (never-worn items count
+  from the day they were added), lent out (to whom). Placeholder while the closet loads
+  (Lighthouse found a 0.23 layout shift on a direct load; now 0.014).
+- `public/robots.txt` (SEO 91 → 100: the SPA fallback served HTML as robots.txt).
+- "Plan saved." no longer reappears after a reload (state copied, then cleared from history).
+- Supabase CLI 3.4 → **3.8.0** (`config.jsonc` loads, same containers, same generated types,
+  pgTAP 94 pass). `npm audit fix`: `cross-spawn` 7.0.6 → 7.1.2 (a new CRITICAL Windows
+  command-injection advisory, via ESLint/workbox-build, dev only); back to the 4 accepted
+  moderate ones.
+- Tests: 306 Vitest (+ lazyPage real behaviour and chunk failure, closet stats, privacy route,
+  profile stats). `src/test/setup.ts` (Vitest `setupFiles`) replaces `lazyPage` with a
+  preloading stand-in so page tests render synchronously.
+
+After the deploy (owner steps above first), in order:
+
+1. Phone checks (step 4 above) + Lighthouse on the real `pages.dev` URL (real network).
+2. Content-Security-Policy in `public/_headers`, tested on the deployed site: `default-src
+'self'`, `img-src 'self' data: blob: https://<ref>.supabase.co`, `connect-src 'self'
+https://<ref>.supabase.co https://*.open-meteo.com`, `style-src 'self' 'unsafe-inline'`
+   (React style attributes), `frame-ancestors 'none'`, `object-src 'none'`, `base-uri
+'self'`. Not added blind: `vite preview` ignores `_headers`, and a wrong policy breaks
+   sign-in silently.
+3. Set `brand.contactEmail` (an address the owner is happy to publish) before sharing the
+   app; Google consent screen: privacy policy link `https://<pages>.pages.dev/privacy`,
+   then Audience → Publish app (SETUP.md §4.7).
+4. Stretch (ask the owner first): delete account = Supabase Edge Function with the service
+   role (server-side only) that removes storage files, then the auth user (rows cascade).
+5. Then Phase 2 (BRIEF "Later phases"): write a PLAN section first. On-device background
+   removal + auto-tagging (open-source models in the browser, e.g. ONNX/WebGPU; photos never
+   leave the phone), which also fixes colour detection on plain backgrounds.
 
 ## Hard constraints
 
@@ -236,7 +274,7 @@ TypeScript 6.0 (strict + `noUncheckedIndexedAccess`) · Vite 8.3 · Tailwind 4.3
 config in `src/styles/index.css`, no tailwind.config.js) · vite-plugin-pwa 2.0 · TanStack
 Query 5 · zod 4 · lucide-react 1.x · Vitest 5.1 (+ jsdom, Testing Library) · ESLint 10 +
 typescript-eslint 8 (`strictTypeChecked`) + react-hooks 7 · Prettier 3 (+ Tailwind class
-sorting) · Node 24 (`.nvmrc`) · supabase-js 2.119 · Supabase CLI 3.4 (devDependency; run
+sorting) · Node 24 (`.nvmrc`) · supabase-js 2.119 · Supabase CLI 3.8 (devDependency; run
 via npm scripts or `npx supabase`) · tsx 4 (runs `engine:demo`). Postgres 17 locally.
 
 ## Commands
@@ -280,8 +318,9 @@ root `.env*` files: Vite reads those.
 
 ```
 src/
-  app/          routes, providers, layout, bottom nav, brand.ts, update prompt
-  features/     one folder per area: auth, today, closet, plan, profile
+  app/          routes (lazy pages), providers, layout, bottom nav, brand.ts, update prompt,
+                error boundary + error/loading pages
+  features/     one folder per area: auth, today, closet, plan, profile, legal (privacy)
                 (pages, guards, TanStack Query hooks in api.ts); suggestions/ = what Today
                 and Plan share (screen snapshot, weather, logging, card parts)
   components/ui shared presentational components (Button, PageHeader, EmptyState, …)
@@ -293,13 +332,14 @@ src/
   lib/          adapters: env.ts, supabase/ (client, generated types), weather/ (geocoder,
                 forecast + archive, typical weather; WeatherProvider),
                 photos/ (processing, colour detection, PhotoStore, signed-URL cache)
-  test/         fakes (session, profile, item, query builder), supabaseMock, renderApp
+  test/         fakes (session, profile, item, query builder), supabaseMock, renderApp,
+                suggestionTables (Today/Plan table router), setup.ts (preloads lazy pages)
   styles/       index.css (Tailwind + design tokens)
 supabase/       config.jsonc, migrations/, tests/database/ (pgTAP), seed.sql (empty)
 docs/           BRIEF.md, PLAN.md, SETUP.md
 ```
 
-- Routes: public (`/sign-in`, `/auth/callback`) → `RequireAuth` (`/onboarding`) →
+- Routes: public (`/sign-in`, `/auth/callback`, `/privacy`) → `RequireAuth` (`/onboarding`) →
   `RequireProfile` (the four tabs). Onboarding is complete when the profile has a name and a
   city.
 - Tests that render routes use `renderApp()` from `src/test/` (it can preload `profile` and
@@ -358,6 +398,7 @@ docs/           BRIEF.md, PLAN.md, SETUP.md
 - **`.gitattributes` forces LF**: Windows Git + Prettier otherwise fight over line endings.
 - **`npm audit`: 4 moderate** (glob/minimatch via `workbox-build`). Build-time only, never
   shipped to users; the only "fix" downgrades vite-plugin-pwa. Accepted; recheck later.
+  Anything with a non-breaking fix (`npm audit fix`, e.g. cross-spawn in slice 8) is applied.
 - **Composite foreign keys on child tables** (`(item_id, user_id) → items(id, user_id)`): the
   database itself refuses links to another user's rows, so every RLS policy stays
   `user_id = (select auth.uid())`.
@@ -483,6 +524,27 @@ docs/           BRIEF.md, PLAN.md, SETUP.md
 - **One screen hook for Today and Plan** (`useSuggestionScreen`): same snapshot, seed and
   logging rules; the shown-log is keyed by the day it was shown, the signature includes
   source + target date so a plan and Today never collide.
+- **Lazy pages, eager shell**: sign-in, the auth callback, guards and the layout are in the
+  first chunk; everything else loads on first open. The service worker still precaches all
+  chunks after the first visit, so the gain is a faster first screen (less JS to parse on a
+  cheap phone), not fewer bytes overall.
+- **Named library chunks** (`react`, `supabase`, `vendor`): libraries change rarely, so their
+  file hashes survive app releases and phones don't re-download ~155 KB gzip per update.
+- **`zod/mini`**: the same schemas as functions (`z.optional(z.string())`) let the bundler
+  drop unused validators; the classic method API ships everything (~60 KB minified).
+- **Supabase realtime not stubbed**: supabase-js always bundles it (~14 KB gzip, unused);
+  aliasing it to a stub would depend on library internals and break silently on upgrade.
+- **Error boundary keyed by path**: a crashed page stays contained to that page; switching
+  tabs remounts the boundary. The fallback offers Reload (a new deploy replaces chunk files).
+- **Tests preload lazy pages** (setup file mock) instead of every test waiting for a
+  Suspense fallback; the real `lazyPage` has its own test (fallback, then page; a failed
+  chunk shows the error screen).
+- **Privacy page lists only what the app really does** and is public (the Play Store and
+  Google consent screen need a URL); keep it in step with new data flows.
+- **Stats from the cached closet, no new query**: `wear_count`/`last_worn_on` are already kept
+  by `log_wear()`; "forgotten" counts never-worn items from the day they were added.
+- **No CSP yet**: can't be tested before the deploy (`vite preview` ignores `_headers`); see
+  the post-deploy list.
 
 ## Gotchas
 
@@ -508,10 +570,10 @@ docs/           BRIEF.md, PLAN.md, SETUP.md
   PKCE verifier is in that browser's localStorage). Mailpit: http://127.0.0.1:54324.
 - `@types/react` 19.3 deprecates `FormEvent`; use `SubmitEvent<HTMLFormElement>`.
 - JS bundle: 94 KB gzip after slice 1, 182 KB after slice 2, 196 KB after slice 3, 201 KB
-  after slice 4, 205 KB after slice 5, 220 KB after slice 6, **224 KB after slice 7**
-  (+ 3.9 KB gzip photo worker chunk, loaded only by bulk add)
-  (supabase-js, zod; Vite warns about the 500 KB raw chunk). Slice 8: route-level code splitting, consider
-  `zod/mini`; first load matters on Indian mobile data.
+  after slice 4, 205 KB after slice 5, 220 KB after slice 6, 224 KB after slice 7 (one
+  chunk); slice 8 split it: **first load 167 KB gzip** (react 82, supabase 56, vendor 18,
+  app shell 10.5) + 1–9 KB per page + the 3.9 KB photo worker. Measure what's inside with a
+  sourcemap build (`npx vite build --sourcemap --outDir <tmp>`).
 - Supabase free projects pause after 7 days idle; free tier: 500 MB DB, 1 GB storage,
   5 GB egress/month.
 - iPhone Safari may not encode WebP from canvas: `canvas.toBlob('image/webp')` silently
@@ -547,3 +609,18 @@ docs/           BRIEF.md, PLAN.md, SETUP.md
   the list. Brand shades defined: 50, 100, 300, 600, 700, 800, 900 (`src/styles/index.css`).
 - Text styled with `uppercase` comes back uppercased from `innerText` in browser scripts
   ("TYPICAL WEATHER"); compare case-insensitively.
+- **Windows file names are case-insensitive**: `closetStats.ts` next to `ClosetStats.tsx`
+  makes TypeScript resolve `./ClosetStats` to the wrong file. Pure helpers are `*Data.ts`
+  (`statsData.ts`, `planData.ts`, `todayData.ts`).
+- Lazy routes: a page test that queries right after `renderApp()` relies on
+  `src/test/setup.ts` (preloaded pages). New lazy pages must go through `lazyPage()` or
+  their tests will see the loading skeleton first.
+- `vite preview` serves `dist/` but ignores `public/_headers` (Cloudflare-only): security
+  headers can only be checked on a deploy.
+- Offline, TanStack Query PAUSES queries (`networkMode: 'online'`) instead of failing them:
+  a page shows its loading skeleton, not its error message, until the connection is back.
+- The production build has no dev sign-in. Browser scripts against `npm run preview` create
+  a local user with a password (local auth admin API) and put the session in localStorage
+  under `sb-127-auth-token`.
+- Supabase CLI ≥ 3.8 prints `db:start` status as JSON, including the local keys; don't paste
+  that output anywhere public (they are the well-known local demo keys, still).

@@ -1,4 +1,4 @@
-import { z } from 'zod';
+import { z } from 'zod/mini';
 import type { DayForecast, ForecastHour, WeatherProvider } from './types';
 
 const FORECAST_ENDPOINT = 'https://api.open-meteo.com/v1/forecast';
@@ -10,14 +10,14 @@ const RAIN_MM = 0.1;
 // Open-Meteo returns parallel arrays, one entry per hour. Any value can be null (a model without
 // that variable, rain chance far ahead, the last few days in the archive), so every series
 // accepts nulls.
-const series = z.array(z.number().nullable());
+const series = z.array(z.nullable(z.number()));
 const hourlySchema = z.object({
   time: z.array(z.string()),
   temperature_2m: series,
-  apparent_temperature: series.optional(),
-  relative_humidity_2m: series.optional(),
-  precipitation_probability: series.optional(),
-  precipitation: series.optional(),
+  apparent_temperature: z.optional(series),
+  relative_humidity_2m: z.optional(series),
+  precipitation_probability: z.optional(series),
+  precipitation: z.optional(series),
 });
 const responseSchema = z.object({ hourly: hourlySchema });
 

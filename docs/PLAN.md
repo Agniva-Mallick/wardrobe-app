@@ -134,6 +134,12 @@ As built (slice 7, 2026-12-21):
 - Plan screens are logged with `source = 'plan'`, `target_date` = event date and
   `weather.kind` (`forecast`/`typical`); saving sets the action to `liked`.
 
+As built (slice 8, 2026-12-29): lazy route pages + named library chunks (first load 167 KB
+gzip), `zod/mini`, error boundary with Reload, privacy page (`/privacy`, public), closet
+stats on Profile, robots.txt, Lighthouse mobile 100 in all four categories on every page.
+Not done yet: Content-Security-Policy (needs the deployed site to test), delete account
+(stretch; owner's call), real-phone install checks (need the deploy).
+
 ## Slices
 
 | #   | Slice                                                                                                                                                                                                       |

@@ -1,5 +1,6 @@
-import { LogOut } from 'lucide-react';
+import { LogOut, ShieldCheck } from 'lucide-react';
 import { useState } from 'react';
+import { ButtonLink } from '@/components/ui/ButtonLink';
 import { Button } from '@/components/ui/Button';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { occasionLabel } from '@/domain/occasions';
@@ -7,6 +8,7 @@ import { useSession } from '@/features/auth/authContext';
 import { DemoClosetPanel } from '@/features/closet/DemoClosetPanel';
 import { supabase } from '@/lib/supabase/client';
 import { useProfile, useUpdateProfile } from './api';
+import { ClosetStats } from './ClosetStats';
 import { ProfileForm } from './ProfileForm';
 
 export function ProfilePage() {
@@ -72,12 +74,19 @@ export function ProfilePage() {
         </section>
       )}
 
+      <ClosetStats />
+
       <DemoClosetPanel className="mt-6" />
+
+      <ButtonLink to="/privacy" variant="ghost" fullWidth className="mt-6">
+        <ShieldCheck aria-hidden className="size-5" />
+        Privacy
+      </ButtonLink>
 
       <Button
         variant="ghost"
         fullWidth
-        className="mt-6"
+        className="mt-2"
         loading={signingOut}
         onClick={() => {
           void signOut();

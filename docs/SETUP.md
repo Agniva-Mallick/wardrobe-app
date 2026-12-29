@@ -67,8 +67,9 @@ console.cloud.google.com (no billing account needed).
 2. **Google Auth Platform** (older UI: "OAuth consent screen") → Get started: App name
    `Wardrobe` · support email = your Gmail · Audience **External** · contact email = your
    Gmail → Create.
-3. **Branding:** Authorized domains → add `<ref>.supabase.co`. **Don't upload a logo**
-   (it triggers brand verification).
+3. **Branding:** Authorized domains → add `<ref>.supabase.co` (and, after step 5,
+   `<pages>.pages.dev`). Privacy policy link: `https://<pages>.pages.dev/privacy`. **Don't
+   upload a logo** (it triggers brand verification).
 4. **Data Access → Add scopes:** `openid`, `.../auth/userinfo.email`,
    `.../auth/userinfo.profile`.
 5. **Audience → Test users:** your Gmail and a second Google account (for the RLS check).
@@ -79,7 +80,7 @@ console.cloud.google.com (no billing account needed).
      - `https://<ref>.supabase.co/auth/v1/callback` (hosted)
      - `http://127.0.0.1:54321/auth/v1/callback` (local Supabase)
    - Create, and **copy the client secret immediately** (newer consoles show it only once).
-7. **Before sharing with friends (slice 8):** Audience → **Publish app**. With only those
+7. **Before sharing with friends** (after the phone checks): Audience → **Publish app**. With only those
    three basic scopes and no logo, no verification review is needed.
 
 Where the Client ID/secret go:
@@ -106,3 +107,7 @@ dash.cloudflare.com → sign up (free).
 4. Save and Deploy, then finish Supabase step 3.4 and Google step 4.6 with the Pages URL.
 
 Note: preview deploys use the same (production) Supabase project.
+
+The build installs dev dependencies, including the Supabase CLI's Linux binary (~100 MB from
+npm). That's expected; don't set `NPM_CONFIG_OMIT=optional` to skip it, because the bundler
+and Tailwind also ship their native parts as optional packages.

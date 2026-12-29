@@ -14,7 +14,9 @@ export default defineConfig({
       // or someone halfway through tagging 30 items in bulk add would lose their place.
       // src/app/UpdatePrompt.tsx shows a "Reload" toast instead.
       registerType: 'prompt',
-      includeAssets: ['favicon.ico', 'icon.svg', 'apple-touch-icon-180x180.png'],
+      // No `includeAssets`/manifest icons: the files in public/ are already matched by
+      // globPatterns below (listing them again put 7 files in the precache manifest twice).
+      includeManifestIcons: false,
       manifest: {
         id: '/',
         name: brand.name,
@@ -79,11 +81,32 @@ export default defineConfig({
   resolve: {
     alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) },
   },
+  build: {
+    rolldownOptions: {
+      output: {
+        // Libraries in their own chunks: they change far less often than our code, so after an
+        // app update the service worker re-downloads only the app chunks (same file hash =
+        // already cached). Icons are left to automatic splitting (each page takes its own).
+        codeSplitting: {
+          groups: [
+            {
+              name: 'react',
+              test: /node_modules[\\/](react|react-dom|scheduler|react-router)[\\/]/,
+            },
+            { name: 'supabase', test: /node_modules[\\/](@supabase|iceberg-js)[\\/]/ },
+            { name: 'vendor', test: /node_modules[\\/](?!lucide-react[\\/])/ },
+          ],
+        },
+      },
+    },
+  },
   test: {
     // Engine/domain tests run in plain Node (fast). Component tests opt in to a DOM
     // with a `// @vitest-environment jsdom` comment at the top of the file.
     environment: 'node',
     include: ['src/**/*.test.{ts,tsx}'],
+    // Preloads lazy route pages so tests can render them synchronously (see the file).
+    setupFiles: ['src/test/setup.ts'],
     restoreMocks: true,
     // Fixed values so tests never depend on (or talk to) a real Supabase project.
     env: {
