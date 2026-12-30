@@ -1,4 +1,4 @@
-import { fileURLToPath, URL } from 'node:url';
+import { fileURLToPath } from 'node:url';
 import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
 import { VitePWA } from 'vite-plugin-pwa';
@@ -62,11 +62,12 @@ export default defineConfig({
               cacheableResponse: { statuses: [200] },
               plugins: [
                 {
-                  cacheKeyWillBeUsed: ({ request }) => {
-                    const url = new URL(request.url);
-                    url.search = '';
-                    return Promise.resolve(url.href);
-                  },
+                  // This function is copied into sw.js as SOURCE TEXT, so it may only use its
+                  // arguments and browser globals: Vite renamed an imported `URL` to `URL$1`
+                  // in the copy, which threw in the service worker and broke every photo.
+                  // scripts/check-sw.mjs fails the build if a renamed name shows up again.
+                  cacheKeyWillBeUsed: ({ request }) =>
+                    Promise.resolve(request.url.split('?')[0] ?? request.url),
                 },
               ],
             },
