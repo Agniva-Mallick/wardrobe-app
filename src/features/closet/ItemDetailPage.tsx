@@ -14,7 +14,9 @@ import { WearItWith } from './WearItWith';
 import { WithItem } from './WithItem';
 
 export function ItemDetailPage() {
-  return <WithItem>{(item) => <ItemDetails item={item} />}</WithItem>;
+  // Keyed by id: following a piece from "Wear it with" to another item page reuses this
+  // route's component, and an open delete confirmation or a shuffle mustn't carry over.
+  return <WithItem>{(item) => <ItemDetails key={item.id} item={item} />}</WithItem>;
 }
 
 function ItemDetails({ item }: { item: Item }) {

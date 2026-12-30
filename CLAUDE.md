@@ -346,7 +346,12 @@ After the deploy (owner steps above first), in order:
   `src/lib/download.ts` (Share uses it too). Privacy page: "Getting a copy". Headless Chrome:
   7/7 (file named after the day, every table, counts equal to the database with 1,005
   suggestion rows = 2 pages, a second user's demo closet absent, no console errors; 75 ms).
-- Tests: 379 Vitest, 125 pgTAP.
+- **Fix: a new page opens at the top** (`src/app/ScrollToTop.tsx`, in AppRoutes): following a
+  piece from "Wear it with" to another item page kept the scroll position (1189 px down; found
+  by a browser check). Only a new PATH scrolls (occasion chips change `?with=` and stay put),
+  Back/Forward is left to the browser. The item page is keyed by id, so an open delete
+  confirmation or a shuffle doesn't carry over to the next item. Headless Chrome: 5/5.
+- Tests: 380 Vitest, 125 pgTAP.
 
 ## Hard constraints
 
@@ -688,6 +693,9 @@ tools/ml-spike/ Phase 2 model spike (standalone: own package.json, ESLint-ignore
 - **Counts stop at 99 and only colours that go together count**: a jacket in a 100-item closet
   would mean thousands of combinations on a phone for a number nobody needs; a clash (red +
   mustard) isn't an outfit anyone would wear, so it doesn't make a piece look more useful.
+- **Scroll to the top on a new path, not on every navigation**: `<BrowserRouter>` has no
+  scroll restoration (that needs a data router); a query change (`?with=`, `?occasion=`) is the
+  same page, and on Back the browser already returns to where you were.
 - **Data export on the phone, not a server function**: the same RLS-protected selects the app
   already makes, so there's no new endpoint, key or permission to get wrong, and it can only
   ever contain the caller's rows. Paged by primary key because the API caps a response at 1000
@@ -744,6 +752,8 @@ tools/ml-spike/ Phase 2 model spike (standalone: own package.json, ESLint-ignore
 - **Tailwind: a className can't override a utility for the same property** (`px-3` vs a
   built-in `px-5`, `text-red-700` vs `text-stone-700`): the stylesheet order decides, not the
   order in `class`. Add a prop to the component (`Button size="sm"`, `variant="danger"`).
+- jsdom has no `window.scrollTo`: `src/test/setup.ts` stubs it (tests that check scrolling
+  replace the stub, see `ScrollToTop.test.tsx`).
 - React Router renders navigations in a transition: right after a link click the URL has
   changed but the old page is still on screen. Browser scripts must wait for the new page's
   heading, not for `location.pathname`.

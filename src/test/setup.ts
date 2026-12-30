@@ -28,3 +28,13 @@ vi.mock('@/app/lazyPage', () => ({
 beforeAll(async () => {
   await Promise.all(loading);
 });
+
+// jsdom doesn't scroll ("Not implemented: window.scrollTo"); pages scroll on navigation
+// (ScrollToTop) and after "Save and add another". Tests that care replace this.
+if (typeof window !== 'undefined') {
+  Object.defineProperty(window, 'scrollTo', {
+    value: () => undefined,
+    configurable: true,
+    writable: true,
+  });
+}

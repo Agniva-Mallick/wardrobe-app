@@ -10,6 +10,7 @@ import { ErrorBoundary } from './ErrorBoundary';
 import { lazyPage } from './lazyPage';
 import { NotFoundPage } from './NotFoundPage';
 import { PageError } from './PageError';
+import { ScrollToTop } from './ScrollToTop';
 
 // Everything behind sign-in is downloaded when first opened: a first visit (the sign-in page)
 // doesn't pay for the engine, the photo pipeline or bulk add. The service worker then
@@ -51,6 +52,7 @@ export function AppRoutes() {
   // bottom nav stays put while a tab's code downloads.
   return (
     <ErrorBoundary fallback={<PageError />}>
+      <ScrollToTop />
       <Suspense fallback={<FullScreenStatus label="Loading…" />}>
         <Routes>
           <Route path="/sign-in" element={<SignInPage />} />
