@@ -269,6 +269,11 @@ https://<ref>.supabase.co https://*.open-meteo.com`, `style-src 'self' 'unsafe-i
   pgTAP 07_delete_account (13): refuses with photos, deletes every row, other user untouched,
   refuses without a user. Headless Chrome on the local stack: 12/12 (files gone from storage,
   download 4xx, B untouched, session gone, notice once).
+- **CI** (`.github/workflows/ci.yml`, GitHub Actions, free for public repos): on every push to
+  `main` and every PR, job `app` = `npm ci` + `npm run check` + `npm run build` (placeholder
+  Supabase values), job `database` = local stack from scratch + `db:test` + "generated types
+  match the migrations" (`db:types` + `git diff --exit-code`). README has the badge. Checked
+  first in a Linux `node:24` container: `npm run check` passes there too.
 - Tests: 314 Vitest, 107 pgTAP.
 
 ## Hard constraints
@@ -576,6 +581,9 @@ docs/           BRIEF.md, PLAN.md, SETUP.md
   Postgres), so the function refuses while photos remain. A crash halfway leaves a retryable
   account, never orphaned photos of a deleted one.
 - **Type DELETE to confirm**: the only action with no undo gets friction a tap can't give.
+- **CI runs the database too**: migrations are applied from scratch and pgTAP runs on every
+  push, and a stale `database.types.ts` fails the build, so "works on my machine" can't hide
+  a migration that only applies on top of an old local database.
 
 ## Gotchas
 

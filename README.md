@@ -1,5 +1,7 @@
 # Wardrobe (working name)
 
+[![CI](https://github.com/Agniva-Mallick/wardrobe-app/actions/workflows/ci.yml/badge.svg)](https://github.com/Agniva-Mallick/wardrobe-app/actions/workflows/ci.yml)
+
 A mobile-first PWA that digitises your closet and suggests outfits for real Indian
 occasions: college, office, interviews, haldi, mehendi, sangeet, Durga Puja, Diwali and more.
 It knows what's in the laundry, at the istriwala or lent to a friend, and avoids repeats.

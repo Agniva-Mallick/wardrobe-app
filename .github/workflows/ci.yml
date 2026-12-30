@@ -1,0 +1,58 @@
+# Runs on every push to main and on pull requests (free for public repositories).
+# Two jobs in parallel: the app (what `npm run check` + `npm run build` do locally) and the
+# database (migrations from scratch + pgTAP on a throwaway local Supabase stack). Nothing here
+# talks to the hosted Supabase project or deploys anything: Cloudflare Pages deploys main.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+# A newer push to the same branch cancels the run that is still going.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  app:
+    name: Typecheck, lint, format, unit tests, build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npm run check
+      - name: Production build (placeholder Supabase values, the bundle is thrown away)
+        run: npm run build
+        env:
+          VITE_SUPABASE_URL: https://placeholder.supabase.co
+          VITE_SUPABASE_PUBLISHABLE_KEY: sb_publishable_ci_placeholder
+
+  database:
+    name: Migrations + pgTAP on a local Supabase stack
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      # stdout (the local demo keys as JSON) isn't needed in a public log; errors go to stderr.
+      - run: npm run db:start > /dev/null
+      - run: npm run db:test
+      - name: Generated database types match the migrations
+        run: |
+          npm run db:types
+          git diff --exit-code -- src/lib/supabase/database.types.ts
+      - if: always()
+        run: npm run db:stop
