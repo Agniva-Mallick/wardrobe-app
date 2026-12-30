@@ -338,7 +338,15 @@ After the deploy (owner steps above first), in order:
   too (they used to be added unchecked), and a belt never goes with a kurta, sherwani, set,
   saree, lehenga, pyjama, churidar, dhoti, track pants or joggers (found in the browser: "Brown
   leather belt" with a sherwani).
-- Tests: 374 Vitest, 125 pgTAP.
+- **Download my data** (Profile, under Privacy): one JSON file (`wardrobe-data-YYYY-MM-DD.json`)
+  with the profile, every item (deleted ones too), wear logs + pieces, outfits + pieces, plans
+  and suggestion rows. Made on the phone from plain RLS reads (`src/features/profile/exportData.ts`),
+  1000 rows per request in primary-key order; one failed read fails the whole export (no half
+  file). Photos aren't inside (items name their paths). `downloadFile()` moved to
+  `src/lib/download.ts` (Share uses it too). Privacy page: "Getting a copy". Headless Chrome:
+  7/7 (file named after the day, every table, counts equal to the database with 1,005
+  suggestion rows = 2 pages, a second user's demo closet absent, no console errors; 75 ms).
+- Tests: 379 Vitest, 125 pgTAP.
 
 ## Hard constraints
 
@@ -680,6 +688,12 @@ tools/ml-spike/ Phase 2 model spike (standalone: own package.json, ESLint-ignore
 - **Counts stop at 99 and only colours that go together count**: a jacket in a 100-item closet
   would mean thousands of combinations on a phone for a number nobody needs; a clash (red +
   mustard) isn't an outfit anyone would wear, so it doesn't make a piece look more useful.
+- **Data export on the phone, not a server function**: the same RLS-protected selects the app
+  already makes, so there's no new endpoint, key or permission to get wrong, and it can only
+  ever contain the caller's rows. Paged by primary key because the API caps a response at 1000
+  rows (`suggestion_events` grows by 3 per screen). JSON, not CSV: nested arrays (colours,
+  item ids, features) survive as they are. India's DPDP Act gives users the right to a summary
+  of their data; this is the simple way to honour it.
 
 ## Gotchas
 

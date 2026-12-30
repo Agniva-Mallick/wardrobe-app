@@ -17,8 +17,9 @@ wash reminders, laundry → istriwala →
 closet) and Plan (pick a
 date up to a year ahead and an occasion, get three outfits with the forecast or the typical
 weather for those dates, save one; upcoming plans warn about pieces in the wash or lent; a
-plan for today shows at the top of Today), closet stats on Profile, a privacy page and
-Delete account (photos, closet and history removed from the server at once). Pages
+plan for today shows at the top of Today), closet stats on Profile, a privacy page,
+Download my data (one JSON file) and Delete account (photos, closet and history removed
+from the server at once). Pages
 load on demand (first load ≈ 167 KB gzip) and the app shell works offline. No clothes yet?
 "Load demo closet" on Today or Profile, or `npm run engine:demo`. Next: the first deploy
 (see Deploying), then Phase 2 (on-phone garment tagging and background removal; models

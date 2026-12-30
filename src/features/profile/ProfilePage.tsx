@@ -9,6 +9,7 @@ import { DemoClosetPanel } from '@/features/closet/DemoClosetPanel';
 import { supabase } from '@/lib/supabase/client';
 import { useProfile, useUpdateProfile } from './api';
 import { ClosetStats } from './ClosetStats';
+import { DownloadData } from './DownloadData';
 import { ProfileForm } from './ProfileForm';
 
 export function ProfilePage() {
@@ -82,6 +83,8 @@ export function ProfilePage() {
         <ShieldCheck aria-hidden className="size-5" />
         Privacy
       </ButtonLink>
+
+      <DownloadData />
 
       <Button
         variant="ghost"

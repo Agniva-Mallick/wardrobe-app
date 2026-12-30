@@ -2,6 +2,7 @@ import { Share2 } from 'lucide-react';
 import { useState } from 'react';
 import { Button } from '@/components/ui/Button';
 import { itemDisplayName } from '@/domain/itemName';
+import { downloadFile } from '@/lib/download';
 import { photoUrls } from '@/lib/photos/photoUrls';
 import type { Item } from '@/lib/supabase/types';
 import { collageFileName, shareCaption } from './collageData';
@@ -30,20 +31,6 @@ type ShareState =
 
 const isDomError = (error: unknown, name: string) =>
   error instanceof DOMException && error.name === name;
-
-function download(file: File) {
-  const url = URL.createObjectURL(file);
-  const link = document.createElement('a');
-  link.href = url;
-  link.download = file.name;
-  document.body.append(link);
-  link.click();
-  link.remove();
-  // Revoking at once can cancel the download in some browsers.
-  setTimeout(() => {
-    URL.revokeObjectURL(url);
-  }, 10_000);
-}
 
 /**
  * "Share": draws the outfit as one picture on the phone and opens the share sheet (WhatsApp,
@@ -104,7 +91,7 @@ export function ShareOutfit({
     if (typeof navigator.canShare === 'function' && navigator.canShare({ files: [file] })) {
       await send(file);
     } else {
-      download(file);
+      downloadFile(file);
       setState({ step: 'saved' });
     }
   }

@@ -94,6 +94,15 @@ export function PrivacyPage() {
         </p>
       </Section>
 
+      <Section title="Getting a copy">
+        <p>
+          Open <strong>Profile → Download my data</strong> for one file (JSON) with everything
+          stored about you: your profile, closet, wear history, plans and the suggestions you were
+          shown. It is made on your phone and goes only to your downloads. Photos aren&apos;t in it;
+          they stay viewable in the app.
+        </p>
+      </Section>
+
       <Section title="Deleting your data">
         <p>Delete any item from your closet at any time; its photo is deleted straight away.</p>
         <p>
