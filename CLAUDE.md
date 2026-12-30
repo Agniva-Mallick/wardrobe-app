@@ -317,7 +317,28 @@ After the deploy (owner steps above first), in order:
   operations; `scripts/check-sw.mjs` runs after every build (also on Cloudflare) and fails if
   sw.js contains a renamed name. Checked: photos load under the worker, cache keys have no
   token, a reload with re-signed URLs downloads 0 photos.
-- Tests: 357 Vitest, 125 pgTAP.
+- **Wear it with** (item page, under the facts; from the earlier feature-ideas list): "Goes into 29
+  outfits from your closet", occasion chips with a count each ("College 29", "Office 24"),
+  up to 3 outfits built around the piece (the piece itself isn't repeated in the cards; each
+  idea pairs it with a different partner: other bottoms for a shirt, other tops for jeans),
+  "Other outfits" / "Start over". Occasion in the URL (`?with=office`, kept on Back); it opens
+  on one of the item's own occasion tags, else the usual day, else the occasion with the most
+  outfits. Engine: `suggestOutfits({ anchorItemId })` (templates that have a place for the
+  piece; a layer or accessory is always worn; no optional layer around an anchor) and
+  `outfitCountsWith()` (`src/engine/unlocks.ts`: strict rules, no weather, colours at least
+  "fair" (`unlocks.minHarmony` 0.6), distinct outfits over all occasions, stops at 99). Speed on
+  the 34-item demo closets: ≤ 3.1 ms per item for the counts. Every chip gives at least one
+  outfit on both demo closets (checked for all 68 items). The page chunk is 4.5 KB gzip; the
+  engine chunk is shared with Today/Plan; first load unchanged. Headless Chrome: 12/12
+  (counts, chips, distinct bottoms, a shirt's chinos in the wash still used, `?with=` + Back,
+  Other outfits, a sherwani given `?with=college` falls back to Sangeet, nothing logged, no
+  console errors). This is the groundwork for Phase 3 gap analysis (the same counting with a
+  made-up item).
+- Engine 1.1.0 (logged in `engine_version`): accessories are checked against the pairing rules
+  too (they used to be added unchecked), and a belt never goes with a kurta, sherwani, set,
+  saree, lehenga, pyjama, churidar, dhoti, track pants or joggers (found in the browser: "Brown
+  leather belt" with a sherwani).
+- Tests: 374 Vitest, 125 pgTAP.
 
 ## Hard constraints
 
@@ -398,7 +419,8 @@ src/
   domain/       pure TS vocabulary: occasions, categories, colours (+ CIELAB maths), item
                 attributes, automatic item names, seeded random (mulberry32)
   engine/       pure TS outfit engine: config, occasion rules, filters, scoring, reasons,
-                suggest(); demo/ = demo closets + `engine:demo` script
+                suggest() (+ anchor item), unlocks (outfits per item); demo/ = demo
+                closets + `engine:demo` script
   lib/          adapters: env.ts, supabase/ (client, generated types), weather/ (geocoder,
                 forecast + archive, typical weather; WeatherProvider),
                 photos/ (processing, colour detection, PhotoStore, signed-URL cache),
@@ -645,6 +667,19 @@ tools/ml-spike/ Phase 2 model spike (standalone: own package.json, ESLint-ignore
 - **CI runs the database too**: migrations are applied from scratch and pgTAP runs on every
   push, and a stale `database.types.ts` fails the build, so "works on my machine" can't hide
   a migration that only applies on top of an old local database.
+- **"Wear it with" uses the whole closet and no weather**: it answers "what goes with this
+  piece", not "what can I wear now" (Today does that). Laundry, istriwala and lent items count
+  (they come back); deleted ones don't. Counting uses the strict rules (no relaxing), so a
+  number never includes a rule broken to fill a screen.
+- **"Wear it with" is not logged to `suggestion_events`**: browsing ideas for one piece isn't
+  a choice of what to wear; mixed into the training data it would teach the ranker that every
+  outfit with that piece was "shown and ignored".
+- **An anchor changes diversity, not scoring**: each idea pairs the piece with a different
+  partner (the first other main piece), otherwise the top 3 for a shirt were one pair of
+  trousers with three pairs of shoes. Same scores, same reasons, same seed rules as Today.
+- **Counts stop at 99 and only colours that go together count**: a jacket in a 100-item closet
+  would mean thousands of combinations on a phone for a number nobody needs; a clash (red +
+  mustard) isn't an outfit anyone would wear, so it doesn't make a piece look more useful.
 
 ## Gotchas
 

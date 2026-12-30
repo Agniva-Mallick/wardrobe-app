@@ -57,6 +57,30 @@ function cartesian<T>(lists: readonly (readonly T[])[]): T[][] {
   );
 }
 
+/** The anchor item among the allowed candidates, if it is allowed under these relaxations. */
+function findAnchor(
+  bySlot: ReadonlyMap<SlotId, readonly Candidate[]>,
+  anchorId: string | undefined,
+): Candidate | undefined {
+  if (anchorId === undefined) return undefined;
+  for (const list of bySlot.values()) {
+    const found = list.find((candidate) => candidate.item.id === anchorId);
+    if (found) return found;
+  }
+  return undefined;
+}
+
+const isCoreSlot = (slot: SlotId) => slot !== 'layer' && slot !== 'accessory';
+
+/** With a top or a saree as the anchor, only the templates that have a place for it. */
+function templatesFor(
+  templates: readonly TemplateId[],
+  anchorSlot: SlotId | undefined,
+): readonly TemplateId[] {
+  if (anchorSlot === undefined || !isCoreSlot(anchorSlot)) return templates;
+  return templates.filter((template) => TEMPLATE_SLOTS[template].includes(anchorSlot));
+}
+
 /** The best `count` candidates by item score (ties broken by id, so results are stable). */
 function topCandidates(list: readonly Candidate[], ctx: ScoreContext, count: number): Candidate[] {
   return list
@@ -95,16 +119,25 @@ interface Engine {
 function buildOutfits({ input, filterCtx, scoreCtx }: Engine, relaxed: ReadonlySet<RelaxStep>) {
   const K = CFG.candidatesPerSlot;
   const bySlot = candidatesBySlot(input.items, filterCtx, relaxed);
-  const pool = (slot: SlotId) => topCandidates(bySlot.get(slot) ?? [], scoreCtx, K);
+  const anchor = findAnchor(bySlot, input.anchorItemId);
+  // The anchor needs more relaxing (or is never right for this occasion).
+  if (input.anchorItemId !== undefined && !anchor) return [];
+  const anchorSlot = anchor?.item.slot;
+  const pool = (slot: SlotId) =>
+    anchor && slot === anchorSlot ? [anchor] : topCandidates(bySlot.get(slot) ?? [], scoreCtx, K);
   const allLayers = bySlot.get('layer') ?? [];
-  // No forecast: don't pile on a sweater just because its colour works.
-  const optionalLayers = topCandidates(
-    input.weather
-      ? allLayers
-      : allLayers.filter((c) => c.item.warmth <= CFG.noForecastMaxLayerWarmth),
-    scoreCtx,
-    K,
-  );
+  // No forecast: don't pile on a sweater just because its colour works. With an anchor, no
+  // optional layer at all: "what goes with this shirt" is answered by bottoms and shoes, and
+  // the same hoodie on every idea is noise (a needed warm layer is still added).
+  const optionalLayers = anchor
+    ? []
+    : topCandidates(
+        input.weather
+          ? allLayers
+          : allLayers.filter((c) => c.item.warmth <= CFG.noForecastMaxLayerWarmth),
+        scoreCtx,
+        K,
+      );
   const warmLayers = topCandidates(
     allLayers.filter((c) => isWarmUpperPiece(c.item)),
     scoreCtx,
@@ -114,7 +147,7 @@ function buildOutfits({ input, filterCtx, scoreCtx }: Engine, relaxed: ReadonlyS
   const needWarmth = (filterCtx.weather?.cold ?? false) && !relaxed.has('weather');
 
   const outfits: Built[] = [];
-  for (const template of filterCtx.rules.templates) {
+  for (const template of templatesFor(filterCtx.rules.templates, anchorSlot)) {
     const cores = cartesian(TEMPLATE_SLOTS[template].map(pool));
     for (const core of cores) {
       if (piecesClash(core.map((piece) => piece.item))) continue;
@@ -125,13 +158,26 @@ function buildOutfits({ input, filterCtx, scoreCtx }: Engine, relaxed: ReadonlyS
         scored: outfitScore(core, scoreCtx),
       };
       const warmEnough = core.some((piece) => isWarmUpperPiece(piece.item));
-      if (needWarmth && !warmEnough) {
+      if (anchor && anchorSlot === 'layer') {
+        // "Wear it with" a jacket: every outfit has it on (if it can go over the top).
+        if (!fits(anchor) || (needWarmth && !warmEnough && !isWarmUpperPiece(anchor.item))) {
+          continue;
+        }
+        current = bestAddition(core, current.scored, [anchor], scoreCtx, true);
+      } else if (needWarmth && !warmEnough) {
         current = bestAddition(core, current.scored, warmLayers.filter(fits), scoreCtx, true);
       } else {
         current = bestAddition(core, current.scored, optionalLayers.filter(fits), scoreCtx, false);
       }
       if (!current) continue; // cold, and no warm layer to add
-      current = bestAddition(current.pieces, current.scored, accessories, scoreCtx, false);
+      const dressed = current.pieces.map((piece) => piece.item);
+      current = bestAddition(
+        current.pieces,
+        current.scored,
+        accessories.filter((extra) => !piecesClash([...dressed, extra.item])),
+        scoreCtx,
+        anchorSlot === 'accessory',
+      );
       if (!current) continue;
 
       const key = outfitKey(core);
@@ -184,26 +230,41 @@ function relaxUntilFound(engine: Engine): { relaxed: RelaxStep[]; outfits: Built
   return { relaxed, outfits };
 }
 
-function sharedPieces(a: Built, b: Built): number {
-  const ids = new Set(a.pieces.filter((p) => p.item.slot !== 'accessory').map((p) => p.item.id));
-  return b.pieces.filter((p) => p.item.slot !== 'accessory' && ids.has(p.item.id)).length;
+/** Pieces two outfits have in common (accessories and the anchor don't count). */
+function sharedPieces(a: Built, b: Built, anchorId: string | undefined): number {
+  const counts = (p: Candidate) => p.item.slot !== 'accessory' && p.item.id !== anchorId;
+  const ids = new Set(a.pieces.filter(counts).map((p) => p.item.id));
+  return b.pieces.filter((p) => counts(p) && ids.has(p.item.id)).length;
 }
 
-const heroId = (outfit: Built) => heroItem(outfit.pieces.map((piece) => piece.item))?.id;
+/**
+ * The piece that makes an outfit "different": its top or one-piece. With an anchor, the
+ * anchor's first partner instead (the bottom for a kurta, the top for jeans), so "Wear it
+ * with" shows the kurta with three different bottoms, not with one bottom and three shoes.
+ */
+function leadId(outfit: Built, anchorId: string | undefined): string | undefined {
+  if (anchorId === undefined) return heroItem(outfit.pieces.map((piece) => piece.item))?.id;
+  return outfit.pieces.find((piece) => piece.item.id !== anchorId && isCoreSlot(piece.item.slot))
+    ?.item.id;
+}
 
 /**
  * Greedy: best first, then the best that shares at most `maxSharedPieces` with each pick and
- * (by default) has its own top or one-piece.
+ * (by default) has its own top or one-piece (or, with an anchor, its own partner piece).
  */
-function pickDiverse(outfits: readonly Built[], count: number): Built[] {
+function pickDiverse(
+  outfits: readonly Built[],
+  count: number,
+  anchorId: string | undefined,
+): Built[] {
   const sorted = [...outfits].sort((a, b) => b.final - a.final || a.key.localeCompare(b.key));
   const picked: Built[] = [];
   for (const outfit of sorted) {
     if (picked.length === count) break;
     const diverse = picked.every(
       (other) =>
-        sharedPieces(other, outfit) <= CFG.maxSharedPieces &&
-        !(CFG.distinctMainPiece && heroId(other) === heroId(outfit)),
+        sharedPieces(other, outfit, anchorId) <= CFG.maxSharedPieces &&
+        !(CFG.distinctMainPiece && leadId(other, anchorId) === leadId(outfit, anchorId)),
     );
     if (diverse) picked.push(outfit);
   }
@@ -255,10 +316,21 @@ export function suggestOutfits(input: SuggestInput): SuggestResult {
   };
   const base = { engineVersion: CFG.version };
 
+  const anchorId = input.anchorItemId;
   const { relaxed, outfits } = relaxUntilFound(engine);
   if (outfits.length === 0) {
     const bySlot = candidatesBySlot(input.items, engine.filterCtx, new Set(RELAX_ORDER));
-    const empty = rules.templates.map((template) =>
+    const anchor = findAnchor(bySlot, anchorId);
+    if (anchorId !== undefined && !anchor) {
+      return {
+        ...base,
+        suggestions: [],
+        relaxed: [],
+        note: null,
+        missing: `This piece isn't usually worn to ${rules.phrase}.`,
+      };
+    }
+    const empty = templatesFor(rules.templates, anchor?.item.slot).map((template) =>
       TEMPLATE_SLOTS[template].filter((slot) => (bySlot.get(slot) ?? []).length === 0),
     );
     return {
@@ -272,15 +344,16 @@ export function suggestOutfits(input: SuggestInput): SuggestResult {
 
   // Shuffle: never an outfit already shown, and preferably not the same top or one-piece.
   const excluded = new Set(input.excludeKeys ?? []);
-  const shownHeroes = new Set(outfits.filter((outfit) => excluded.has(outfit.key)).map(heroId));
+  const lead = (outfit: Built) => leadId(outfit, anchorId);
+  const shownHeroes = new Set(outfits.filter((outfit) => excluded.has(outfit.key)).map(lead));
   const candidates = outfits
     .filter((outfit) => !excluded.has(outfit.key))
     .map((outfit) =>
-      shownHeroes.has(heroId(outfit))
+      shownHeroes.has(lead(outfit))
         ? { ...outfit, final: outfit.final * CFG.shownMainPieceFactor }
         : outfit,
     );
-  const picked = pickDiverse(candidates, input.count ?? CFG.outfitsPerRequest);
+  const picked = pickDiverse(candidates, input.count ?? CFG.outfitsPerRequest, anchorId);
   const suggestions: Suggestion[] = picked.map((outfit) => ({
     key: outfit.key,
     pieces: outfit.pieces.map(({ item }) => ({ slot: item.slot, item })),
@@ -303,6 +376,10 @@ export function suggestOutfits(input: SuggestInput): SuggestResult {
           pieces: top.pieces,
         })
       : null,
-    missing: top ? null : `You've seen every outfit for ${rules.phrase} your clean clothes allow.`,
+    missing: top
+      ? null
+      : anchorId === undefined
+        ? `You've seen every outfit for ${rules.phrase} your clean clothes allow.`
+        : `That's every outfit with this piece for ${rules.phrase}.`,
   };
 }

@@ -10,6 +10,7 @@ import { useArchiveItem, usePatchItem } from './api';
 import { ItemFacts } from './ItemFacts';
 import { ItemPhoto } from './ItemPhoto';
 import { StatusPicker } from './StatusPicker';
+import { WearItWith } from './WearItWith';
 import { WithItem } from './WithItem';
 
 export function ItemDetailPage() {
@@ -69,6 +70,8 @@ function ItemDetails({ item }: { item: Item }) {
       <div className="mt-6">
         <ItemFacts item={item} />
       </div>
+
+      <WearItWith item={item} />
 
       <div className="mt-6 flex flex-col gap-3">
         <ButtonLink to={`/closet/${item.id}/edit`} variant="secondary" fullWidth>

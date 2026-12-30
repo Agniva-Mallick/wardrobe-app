@@ -326,6 +326,19 @@ describe('suggestOutfits', () => {
     expect(withSaree).toBeUndefined();
   });
 
+  it('never adds a belt where there is nothing to put it on (sherwani, saree, kurta)', () => {
+    const closet = [
+      makeItem('sherwani', ['maroon'], { id: 'sherwani' }),
+      makeItem('juttis', ['gold']),
+      makeItem('belt', ['brown'], { id: 'belt' }),
+    ];
+    const sangeet = run(closet, { occasion: 'sangeet', weather: null });
+    expect(sangeet.suggestions).toHaveLength(1);
+    expect(ids(sangeet).flat()).not.toContain('belt');
+    const withBelt = run(closet, { occasion: 'sangeet', weather: null, anchorItemId: 'belt' });
+    expect(withBelt.suggestions).toEqual([]);
+  });
+
   it('gives each suggestion its own top or one-piece', () => {
     const closet = [
       makeItem('dress', ['red'], { id: 'dress' }),
@@ -344,5 +357,95 @@ describe('suggestOutfits', () => {
       makeItem('sweater', ['maroon'], { id: 'sweater' }),
     ];
     expect(ids(run(closet, { weather: null })).flat()).not.toContain('sweater');
+  });
+});
+
+describe('suggestOutfits with an anchor item ("Wear it with")', () => {
+  const allContain = (result: ReturnType<typeof run>, id: string) =>
+    result.suggestions.every((s) => s.pieces.some((p) => p.item.id === id));
+
+  it('builds every outfit around a top, each with a different bottom', () => {
+    const result = run(basicCloset(), { anchorItemId: 'kurta-maroon' });
+    expect(result.suggestions.length).toBeGreaterThanOrEqual(2);
+    expect(allContain(result, 'kurta-maroon')).toBe(true);
+    const bottoms = result.suggestions.map(
+      (s) => s.pieces.find((p) => p.slot === 'bottom')?.item.id,
+    );
+    expect(new Set(bottoms).size).toBe(bottoms.length);
+  });
+
+  it('pairs jeans with a different top each time', () => {
+    const result = run(basicCloset(), { anchorItemId: 'jeans' });
+    expect(result.suggestions).toHaveLength(3);
+    expect(allContain(result, 'jeans')).toBe(true);
+    const tops = result.suggestions.map((s) => s.pieces.find((p) => p.slot === 'top')?.item.id);
+    expect(new Set(tops).size).toBe(3);
+  });
+
+  it('builds around shoes, a saree (one-piece outfits only) and a layer', () => {
+    expect(allContain(run(basicCloset(), { anchorItemId: 'sneakers' }), 'sneakers')).toBe(true);
+
+    const festive = [
+      makeItem('saree', ['red'], { id: 'saree' }),
+      makeItem('kurta', ['maroon'], { id: 'kurta' }),
+      makeItem('churidar', ['cream']),
+      makeItem('juttis', ['gold'], { id: 'juttis' }),
+      makeItem('heels', ['black'], { id: 'heels' }),
+    ];
+    const saree = run(festive, { occasion: 'sangeet', anchorItemId: 'saree' });
+    expect(saree.suggestions.length).toBe(2);
+    for (const s of saree.suggestions) {
+      expect(s.pieces.map((p) => p.slot)).not.toContain('top');
+    }
+
+    const office = [
+      makeItem('saree', ['blue'], { id: 'saree' }),
+      makeItem('shirt', ['white'], { id: 'shirt' }),
+      makeItem('trousers', ['grey']),
+      makeItem('formal_shoes', ['black']),
+      makeItem('blazer', ['navy'], { id: 'blazer' }),
+    ];
+    const blazer = run(office, { occasion: 'office', weather: null, anchorItemId: 'blazer' });
+    expect(blazer.suggestions).toHaveLength(1);
+    expect(allContain(blazer, 'blazer')).toBe(true);
+    expect(allContain(blazer, 'shirt')).toBe(true); // never over the saree
+  });
+
+  it('adds no optional layer around an anchor, but still a needed warm one', () => {
+    const closet = [
+      makeItem('shirt', ['white'], { id: 'shirt' }),
+      makeItem('trousers', ['grey']),
+      makeItem('sneakers', ['white']),
+      makeItem('hoodie', ['grey'], { id: 'hoodie' }),
+    ];
+    const mild = run(closet, { weather: null, anchorItemId: 'shirt' });
+    expect(ids(mild).flat()).not.toContain('hoodie');
+    const cold = run(closet, { weather: COLD, anchorItemId: 'shirt' });
+    expect(ids(cold).flat()).toContain('hoodie');
+  });
+
+  it('says when the piece is not for this occasion', () => {
+    const result = run(basicCloset(), { occasion: 'gym', anchorItemId: 'jeans' });
+    expect(result.suggestions).toEqual([]);
+    expect(result.missing).toBe("This piece isn't usually worn to the gym.");
+  });
+
+  it('says what else is missing, and when Shuffle has shown every outfit with it', () => {
+    const noShoes = basicCloset().filter((item) => item.slot !== 'footwear');
+    expect(run(noShoes, { anchorItemId: 'jeans' }).missing).toBe('No clean footwear for college.');
+
+    const small = [
+      makeItem('t_shirt', ['white'], { id: 'tee' }),
+      makeItem('jeans', ['denim'], { id: 'jeans' }),
+      makeItem('sneakers', ['white']),
+    ];
+    const first = run(small, { anchorItemId: 'jeans' });
+    expect(first.suggestions).toHaveLength(1);
+    const again = run(small, {
+      anchorItemId: 'jeans',
+      excludeKeys: first.suggestions.map((s) => s.key),
+    });
+    expect(again.suggestions).toEqual([]);
+    expect(again.missing).toBe("That's every outfit with this piece for college.");
   });
 });

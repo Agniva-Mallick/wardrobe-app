@@ -21,7 +21,7 @@ const WESTERN_MAIN = [
  */
 export const ENGINE_CONFIG = {
   /** Logged with every suggestion, so later training data knows which rules produced it. */
-  version: '1.0.0',
+  version: '1.1.0',
   outfitsPerRequest: 3,
   /** Best items kept per slot before combining (8 × 8 × 8 = 512 outfits at most). */
   candidatesPerSlot: 8,
@@ -51,6 +51,17 @@ export const ENGINE_CONFIG = {
   reservedFactor: 0.6,
   /** Shuffle: an outfit whose top / one-piece was already shown ranks lower (not excluded). */
   shownMainPieceFactor: 0.9,
+
+  /** "Goes into N outfits" on the item page (`outfitCountsWith`). */
+  unlocks: {
+    /**
+     * Colours must go together at least this well to count: one accent, tonal, analogous,
+     * complementary and triadic pairs (0.65+) do; a clash (0.35) or two bold patterns don't.
+     */
+    minHarmony: 0.6,
+    /** Counting stops here; the page shows "99+". */
+    maxCount: 99,
+  },
 
   /** Hard repeat rule: days that must pass before an item is suggested again (PLAN change 8). */
   minDaysBetweenWears: {
@@ -257,6 +268,23 @@ export const ENGINE_CONFIG = {
       [
         ['shorts', 'track_pants', 'joggers'],
         ['formal_shoes', 'heels'],
+      ],
+      // Nothing to put a belt on: long tunics, sets, drapes and drawstring bottoms.
+      [
+        ['belt'],
+        [
+          'kurta',
+          'sherwani',
+          'kurta_set',
+          'salwar_suit',
+          'saree',
+          'lehenga_set',
+          'pyjama',
+          'churidar',
+          'dhoti',
+          'track_pants',
+          'joggers',
+        ],
       ],
     ] satisfies [SubcategoryId[], SubcategoryId[]][] as readonly (readonly [
       readonly string[],

@@ -69,6 +69,11 @@ export interface SuggestInput {
   excludeKeys?: readonly string[];
   /** How many outfits to return (default from config). */
   count?: number;
+  /**
+   * Every outfit must include this item (the item page's "Wear it with"). Its slot decides the
+   * templates (a kurta: separates only); a layer or accessory is always worn.
+   */
+  anchorItemId?: string;
 }
 
 /** The rules that can be relaxed, in the order they are relaxed (PLAN.md change 15). */

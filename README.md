@@ -8,7 +8,8 @@ It knows what's in the laundry, at the istriwala or lent to a friend, and avoids
 
 **Status:** Phase 1 (MVP). Done: app shell + installable PWA, database + sign-in + onboarding
 (built and tested locally; first deploy pending), the closet (add with photo, automatic
-colours, tagging, search and filters, laundry/istriwala/lent status, edit, delete), bulk add
+colours, tagging, search and filters, laundry/istriwala/lent status, edit, delete, and "Wear
+it with": how many outfits a piece goes into, with ideas per occasion), bulk add
 (pick many photos, tag them card by card), the outfit engine (rule-based, with reasons), the
 Today screen (pick an occasion, see the weather and three outfits, Wore it / Like / Skip /
 Shuffle, Share as a picture (WhatsApp etc.), "Log what I wore", wear history with undo,
