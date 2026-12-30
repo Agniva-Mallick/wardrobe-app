@@ -357,6 +357,11 @@ After the deploy (owner steps above first), in order:
   chips (fixed): a faded count on the teal "picked" chip (3.7:1 contrast) and an accessible name
   ("College, 29 outfits") that didn't contain the visible text ("College 29"); now
   "College 29 outfits".
+- **Phase 3 research** (docs only): PLAN "Phase 3 notes: gap analysis" measures the obvious
+  prototype (add a made-up item, count with `outfitCountsWith`) on the demo closets. It's fast
+  (0.4–0.6 ms per candidate). Raw counts rank stoles and shawls first, suggest a palazzo to a
+  menswear closet, and tie every neutral colour. The notes end with 4 open questions for the
+  owner. Nothing built.
 - Tests: 380 Vitest, 125 pgTAP.
 
 ## Hard constraints

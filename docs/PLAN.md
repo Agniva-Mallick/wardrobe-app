@@ -282,3 +282,40 @@ it). The user confirms with a tap. Photos never leave the phone.
 | P2-2 | Type suggestion: build-time label embeddings script, `suggestType(image)` in the photo worker, top-3 chips in single add and bulk add, confidence threshold tuned on the owner's photos; count how often the suggestion is accepted (a local counter first)                                  |
 | P2-3 | Garment mask for colours: U²-Netp in the worker, colour detection from garment pixels with the old heuristic as fallback; re-check the slice 3 failure (a dress on white paper)                                                                                                              |
 | P2-4 | Optional: patterns and fabrics (needs a labelled set of the owner's clothes to measure first), item embeddings for duplicate detection                                                                                                                                                       |
+
+## Phase 3 notes: gap analysis (research, 2026-12-31; nothing built)
+
+The brief's Phase 3 headline is "a white sneaker unlocks 9 new outfits". The item page's
+"Wear it with" now has the counting part (`outfitCountsWith` in `src/engine/unlocks.ts`: strict
+rules, no weather, colours at least "fair", distinct outfits, stops at 99), so a first
+prototype is short. Add one made-up item to the closet and count the outfits it goes into.
+Repeat that for every type × basic colour and rank the results.
+
+**Measured** on the two demo closets (a scratch script, not committed). Candidates were every
+type × 5–7 basic colours, minus pieces already owned: 245 for menswear, 250 for womenswear.
+
+- **Speed:** 0.4–0.6 ms per candidate, 100–150 ms for the whole list on the laptop. On a phone
+  that is about 0.5–1 s, so run it in the background or a worker, not on every render.
+- **Layers and accessories swamp a raw ranking.** A stole or shawl goes over everything, so it
+  hits the 99 cap and tops the list. Rank per slot, or count a layer only where it's needed
+  (cold, or an occasion that expects one).
+- **The taxonomy is gender-neutral, so the ranking needs a style signal.** "Denim palazzo" was
+  the best bottom for the menswear closet. Restricting to types the person already wears
+  gives sensible picks:
+  - menswear: jeans (+66), sneakers (+64), kurta (+36);
+  - womenswear: jeans (+40), juttis (+43), kurti (+25).
+- **Neutrals tie.** Navy, grey and beige jeans all count +66, because "goes with anything" makes
+  them interchangeable, and "beige jeans" isn't a real basic. Gap analysis needs:
+  - a curated list of common basics (white sneakers, black formal shoes, navy chinos, white
+    shirt, blue jeans, black kurta, …), or popularity priors;
+  - a "new look vs near-duplicate" measure. Black sneakers next to white ones mostly repeat
+    looks the person can already make.
+
+**Open questions for the owner** (decide before building):
+
+1. Candidate list: hand-curated basics, or every type × colour filtered by what they wear?
+2. What counts as "new": any new combination, or only looks they can't already make with a
+   similar piece?
+3. Where it lives: a Profile card ("The one piece that adds the most outfits"), Closet, or
+   only inside the Phase 3 shopping flow (with affiliate links)?
+4. One suggestion or a short list, and per occasion ("for office") or overall?
