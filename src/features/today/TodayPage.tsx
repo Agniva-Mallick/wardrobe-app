@@ -1,4 +1,4 @@
-import { CalendarCheck, Info, NotebookPen, Plus, Shuffle } from 'lucide-react';
+import { CalendarCheck, History, Info, NotebookPen, Plus, Shuffle } from 'lucide-react';
 import { useState } from 'react';
 import { useSearchParams } from 'react-router';
 import { Button } from '@/components/ui/Button';
@@ -174,10 +174,16 @@ function Today({ profile }: { profile: Profile }) {
         )}
 
         {all.length > 0 ? (
-          <ButtonLink to={`/today/log?occasion=${occasion}`} variant="ghost" fullWidth>
-            <NotebookPen aria-hidden className="size-5" />
-            Log what I wore
-          </ButtonLink>
+          <div>
+            <ButtonLink to={`/today/log?occasion=${occasion}`} variant="ghost" fullWidth>
+              <NotebookPen aria-hidden className="size-5" />
+              Log what I wore
+            </ButtonLink>
+            <ButtonLink to="/today/history" variant="ghost" fullWidth>
+              <History aria-hidden className="size-5" />
+              Wear history
+            </ButtonLink>
+          </div>
         ) : null}
 
         <LaundryCard items={all} />

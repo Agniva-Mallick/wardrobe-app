@@ -106,6 +106,26 @@ export function saveAction(
   write(stored);
 }
 
+/**
+ * After a wear log is undone (Wear history → Remove): cards marked "worn" whose pieces were all
+ * in that log are "shown" again. A card's key is its core piece ids joined by "+" (the engine's
+ * `outfitKey`). Only today's cards are stored, so an older date changes nothing.
+ */
+export function forgetWornActions(date: string, itemIds: readonly string[]) {
+  const stored = read(date);
+  const ids = new Set(itemIds);
+  let changed = false;
+  for (const screen of Object.values(stored.screens)) {
+    for (const [key, action] of Object.entries(screen.actions)) {
+      if (action === 'worn' && key.split('+').every((id) => ids.has(id))) {
+        screen.actions[key] = 'shown';
+        changed = true;
+      }
+    }
+  }
+  if (changed) write(stored);
+}
+
 export function forgetShownScreens() {
   pending.clear();
   try {

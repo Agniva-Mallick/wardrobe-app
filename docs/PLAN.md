@@ -143,7 +143,10 @@ checks (need the deploy).
 As built after Phase 1 (2026-12-31): **delete account** as a SQL function instead of the
 Edge Function sketched in slice 8: the app deletes the photo files through the Storage API,
 then `delete_account()` (SECURITY DEFINER, deletes only `auth.uid()`; all tables cascade)
-removes the user. It refuses while photos remain, so no file is ever orphaned.
+removes the user. It refuses while photos remain, so no file is ever orphaned. **Wear history**
+(`/today/history`) with **undo** (`unlog_wear()`: counters −1, `last_worn_on` rebuilt from the
+remaining logs, the matching "worn" suggestion back to "shown"). **CI** on GitHub Actions (app
+checks + migrations/pgTAP from scratch).
 
 ## Slices
 

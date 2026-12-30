@@ -1,8 +1,10 @@
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { addDays } from '@/engine/dates';
 import type { IsoDate } from '@/engine/types';
 import { useSession } from '@/features/auth/authContext';
 import { itemKeys } from '@/features/closet/api';
 import { suggestionKeys } from '@/features/suggestions/api';
+import { forgetWornActions } from '@/features/suggestions/shownLog';
 import { supabase } from '@/lib/supabase/client';
 import type { Item } from '@/lib/supabase/types';
 
@@ -59,6 +61,74 @@ export function useLogWear() {
       void queryClient.invalidateQueries({ queryKey: itemKeys.all(userId) });
     },
     onSettled: () => {
+      void queryClient.invalidateQueries({ queryKey: suggestionKeys.history(userId) });
+      void queryClient.invalidateQueries({ queryKey: wearLogKeys.recent(userId) });
+    },
+  });
+}
+
+/** How far back "Wear history" goes (the engine looks back about as far). */
+export const WEAR_LOG_DAYS = 60;
+
+export const wearLogKeys = {
+  recent: (userId: string) => ['wear-logs', userId] as const,
+};
+
+/** One logged outfit (or single piece) in "Wear history". */
+export interface WearLog {
+  id: string;
+  wornOn: IsoDate;
+  occasion: string | null;
+  itemIds: string[];
+}
+
+/** The last ~2 months of wear logs, newest first (one request, pieces embedded). */
+export function useWearLogs(today: IsoDate) {
+  const userId = useSession().user.id;
+  return useQuery({
+    queryKey: wearLogKeys.recent(userId),
+    queryFn: async (): Promise<WearLog[]> => {
+      const { data, error } = await supabase
+        .from('wear_logs')
+        .select('id, worn_on, occasion, wear_log_items(item_id)')
+        .gte('worn_on', addDays(today, -WEAR_LOG_DAYS))
+        .order('worn_on', { ascending: false })
+        .order('created_at', { ascending: false });
+      if (error) throw error;
+      return data.map((log) => ({
+        id: log.id,
+        wornOn: log.worn_on,
+        occasion: log.occasion,
+        itemIds: log.wear_log_items.map((entry) => entry.item_id),
+      }));
+    },
+  });
+}
+
+/**
+ * "Remove" in Wear history → `unlog_wear()` (one transaction: the log goes, each piece's wear
+ * and wash counts go down by one, "last worn" falls back, a "worn" suggestion is "shown"
+ * again). The log leaves the list once the database confirms; the closet is refetched.
+ */
+export function useUnlogWear() {
+  const userId = useSession().user.id;
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (log: WearLog) => {
+      const { error } = await supabase.rpc('unlog_wear', { p_wear_log_id: log.id });
+      if (error) throw error;
+    },
+    onSuccess: (_data, log) => {
+      // Not optimistic: if the undo fails, the card stays and says why.
+      queryClient.setQueryData<WearLog[]>(wearLogKeys.recent(userId), (logs) =>
+        logs?.filter((existing) => existing.id !== log.id),
+      );
+      // Today's card for that outfit shouldn't still say "Logged for today".
+      forgetWornActions(log.wornOn, log.itemIds);
+    },
+    onSettled: () => {
+      void queryClient.invalidateQueries({ queryKey: wearLogKeys.recent(userId) });
+      void queryClient.invalidateQueries({ queryKey: itemKeys.all(userId) });
       void queryClient.invalidateQueries({ queryKey: suggestionKeys.history(userId) });
     },
   });

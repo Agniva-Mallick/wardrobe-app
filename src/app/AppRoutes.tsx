@@ -25,6 +25,10 @@ const DeleteAccountPage = lazyPage(
 );
 const TodayPage = lazyPage(() => import('@/features/today/TodayPage'), 'TodayPage');
 const LogWearPage = lazyPage(() => import('@/features/today/LogWearPage'), 'LogWearPage');
+const WearHistoryPage = lazyPage(
+  () => import('@/features/today/WearHistoryPage'),
+  'WearHistoryPage',
+);
 const ClosetPage = lazyPage(() => import('@/features/closet/ClosetPage'), 'ClosetPage');
 const AddItemPage = lazyPage(() => import('@/features/closet/AddItemPage'), 'AddItemPage');
 const ItemDetailPage = lazyPage(() => import('@/features/closet/ItemDetailPage'), 'ItemDetailPage');
@@ -64,6 +68,7 @@ export function AppRoutes() {
                 <Route index element={<Navigate to="/today" replace />} />
                 <Route path="today" element={<TodayPage />} />
                 <Route path="today/log" element={<LogWearPage />} />
+                <Route path="today/history" element={<WearHistoryPage />} />
                 <Route path="closet" element={<ClosetPage />} />
                 <Route path="closet/new" element={<AddItemPage />} />
                 <Route path="closet/:itemId" element={<ItemDetailPage />} />

@@ -11,7 +11,8 @@ It knows what's in the laundry, at the istriwala or lent to a friend, and avoids
 colours, tagging, search and filters, laundry/istriwala/lent status, edit, delete), bulk add
 (pick many photos, tag them card by card), the outfit engine (rule-based, with reasons), the
 Today screen (pick an occasion, see the weather and three outfits, Wore it / Like / Skip /
-Shuffle, "Log what I wore", wash reminders, laundry → istriwala → closet) and Plan (pick a
+Shuffle, "Log what I wore", wear history with undo, wash reminders, laundry → istriwala →
+closet) and Plan (pick a
 date up to a year ahead and an occasion, get three outfits with the forecast or the typical
 weather for those dates, save one; upcoming plans warn about pieces in the wash or lent; a
 plan for today shows at the top of Today), closet stats on Profile, a privacy page and

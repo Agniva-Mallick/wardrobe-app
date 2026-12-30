@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   eventIdsFor,
   forgetShownScreens,
+  forgetWornActions,
   logScreenOnce,
   saveAction,
   savedActions,
@@ -46,5 +47,27 @@ describe('shownLog', () => {
     // Tomorrow starts fresh.
     expect(savedActions('2026-12-16', 'sig')).toEqual({});
     expect(eventIdsFor('2026-12-16', 'sig')).toBeNull();
+  });
+
+  it('un-wears cards whose pieces were all in an undone wear log', () => {
+    saveAction('2026-12-15', 'today-sig', 'a+b+c', 'worn');
+    saveAction('2026-12-15', 'today-sig', 'a+d', 'worn');
+    saveAction('2026-12-15', 'today-sig', 'e+f', 'liked');
+    saveAction('2026-12-15', 'other-sig', 'a+b', 'worn');
+
+    // The log had a, b, c and a layer x (layers aren't part of a card's key).
+    forgetWornActions('2026-12-15', ['a', 'b', 'c', 'x']);
+
+    expect(savedActions('2026-12-15', 'today-sig')).toEqual({
+      'a+b+c': 'shown',
+      'a+d': 'worn',
+      'e+f': 'liked',
+    });
+    expect(savedActions('2026-12-15', 'other-sig')).toEqual({ 'a+b': 'shown' });
+
+    // Another day's log doesn't touch today's cards.
+    saveAction('2026-12-15', 'today-sig', 'a+b+c', 'worn');
+    forgetWornActions('2026-12-14', ['a', 'b', 'c']);
+    expect(savedActions('2026-12-15', 'today-sig')['a+b+c']).toBe('worn');
   });
 });

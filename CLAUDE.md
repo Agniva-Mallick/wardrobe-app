@@ -274,7 +274,19 @@ https://<ref>.supabase.co https://*.open-meteo.com`, `style-src 'self' 'unsafe-i
   Supabase values), job `database` = local stack from scratch + `db:test` + "generated types
   match the migrations" (`db:types` + `git diff --exit-code`). README has the badge. Checked
   first in a Linux `node:24` container: `npm run check` passes there too.
-- Tests: 314 Vitest, 107 pgTAP.
+- **Wear history with undo** (`/today/history`, "Wear history" under "Log what I wore" on
+  Today): the last 60 days of wear logs by day ("Today", "Yesterday", "Mon, 29 Dec"), pieces
+  in slot order linking to the item, occasion label; "Remove" → inline confirm →
+  `unlog_wear()` (migration `…_unlog_wear.sql`, SECURITY INVOKER): the log goes, each piece's
+  wear and wash counts −1 (never below 0), `last_worn_on` falls back to the latest remaining
+  log, and a suggestion marked "worn" that day with only those pieces is "shown" again (a
+  mis-tap isn't a training positive). Today's card stops saying "Logged for today"
+  (`forgetWornActions` in the shown-log). Not optimistic: a failed undo keeps the card and says
+  why. pgTAP 08_unlog_wear (18). Headless Chrome: 9/9 (Wore it → history → Remove → every
+  item's counts exactly as before, suggestion "shown", Today card reset). Known limits (in
+  the migration): no wash history, so an old wear lowers today's wash count; demo items'
+  made-up "last worn" becomes empty after an undo.
+- Tests: 323 Vitest, 125 pgTAP.
 
 ## Hard constraints
 
@@ -581,6 +593,10 @@ docs/           BRIEF.md, PLAN.md, SETUP.md
   Postgres), so the function refuses while photos remain. A crash halfway leaves a retryable
   account, never orphaned photos of a deleted one.
 - **Type DELETE to confirm**: the only action with no undo gets friction a tap can't give.
+- **Undo rebuilds `last_worn_on` from the remaining logs** instead of storing the old value in
+  every log: in the app every date comes from a log, so it's exact without a new column; the
+  suggestion row is matched by date + "all its pieces were in the log" (overlap alone could
+  revert a second outfit worn the same day with the same shoes).
 - **CI runs the database too**: migrations are applied from scratch and pgTAP runs on every
   push, and a stale `database.types.ts` fails the build, so "works on my machine" can't hide
   a migration that only applies on top of an old local database.

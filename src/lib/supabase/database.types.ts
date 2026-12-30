@@ -172,6 +172,9 @@ isOneToOne: false
                            },
 "save_plan":
 { Args: { "p_event_date": string,"p_item_ids": (string)[],"p_occasion": string,"p_title"?: string }; Returns: string
+                           },
+"unlog_wear":
+{ Args: { "p_wear_log_id": string }; Returns: undefined
                            }
           }
           Enums: {
