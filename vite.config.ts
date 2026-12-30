@@ -1,14 +1,46 @@
+import { readFileSync, writeFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
+import type { Plugin } from 'vite';
 import { VitePWA } from 'vite-plugin-pwa';
 import { defineConfig } from 'vitest/config';
 import { brand } from './src/app/brand.ts';
+import { contentSecurityPolicy, withCspHeader } from './src/lib/csp.ts';
+
+/**
+ * Writes the Content-Security-Policy into dist/_headers, which Cloudflare Pages serves. It is
+ * generated (not typed into public/_headers) because it names the Supabase project, and the
+ * project comes from VITE_SUPABASE_URL: the local stack, CI's placeholder, or production.
+ */
+function cspHeaders(): Plugin {
+  let headersFile = '';
+  let supabaseUrl: string | undefined;
+  return {
+    name: 'wardrobe:csp-headers',
+    apply: 'build',
+    configResolved(config) {
+      headersFile = resolve(config.root, config.build.outDir, '_headers');
+      supabaseUrl = (config.env as Record<string, string | undefined>).VITE_SUPABASE_URL;
+    },
+    closeBundle() {
+      if (!supabaseUrl)
+        throw new Error('VITE_SUPABASE_URL is needed for the Content-Security-Policy');
+      const policy = contentSecurityPolicy(supabaseUrl);
+      const current = readFileSync(headersFile, 'utf8');
+      // Already there when the hook runs a second time for the same output.
+      if (current.includes(`Content-Security-Policy: ${policy}`)) return;
+      writeFileSync(headersFile, withCspHeader(current, policy));
+    },
+  };
+}
 
 export default defineConfig({
   plugins: [
     react(),
     tailwindcss(),
+    cspHeaders(),
     VitePWA({
       // 'prompt' (not 'autoUpdate'): a new deploy must never reload the page on its own,
       // or someone halfway through tagging 30 items in bulk add would lose their place.

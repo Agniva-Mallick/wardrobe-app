@@ -191,6 +191,14 @@ git push                            # Cloudflare Pages builds and deploys main
 Production environment variables (`VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY`,
 `NODE_VERSION=24`) are set in Cloudflare Pages → Settings → Environment variables.
 
+The build writes a **Content-Security-Policy** into `dist/_headers` from `VITE_SUPABASE_URL`
+(`src/lib/csp.ts`): the browser only talks to this origin, the Supabase project and
+Open-Meteo. **Adding an external service? Add its origin in `src/lib/csp.ts`**, or the
+browser blocks it. To try headers locally (`npm run preview` ignores `_headers`):
+`npm run build`, then `npx wrangler@4 pages dev dist --port 8788` and open
+http://127.0.0.1:8788. Each build also runs `scripts/check-sw.mjs` on the generated service
+worker.
+
 After the first deploy, check on a phone: sign-in with Google, install the app, add an item
 with the camera, Profile → Delete account works (try it with a throwaway Google account),
 `https://<pages>.pages.dev/privacy` opens directly (Cloudflare serves the

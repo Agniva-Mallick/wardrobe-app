@@ -237,12 +237,11 @@ errors:
 After the deploy (owner steps above first), in order:
 
 1. Phone checks (step 4 above) + Lighthouse on the real `pages.dev` URL (real network).
-2. Content-Security-Policy in `public/_headers`, tested on the deployed site: `default-src
-'self'`, `img-src 'self' data: blob: https://<ref>.supabase.co`, `connect-src 'self'
-https://<ref>.supabase.co https://*.open-meteo.com`, `style-src 'self' 'unsafe-inline'`
-   (React style attributes), `frame-ancestors 'none'`, `object-src 'none'`, `base-uri
-'self'`. Not added blind: `vite preview` ignores `_headers`, and a wrong policy breaks
-   sign-in silently.
+2. Content-Security-Policy: generated into `dist/_headers` at build time and tested locally
+   with `wrangler pages dev` (see "After Phase 1"). On the deployed site: DevTools → Network →
+   the document's response has `content-security-policy` naming the hosted Supabase URL;
+   Console shows no "Refused to …" while signing in with Google, on Today (photos, weather),
+   Plan, bulk add.
 3. Set `brand.contactEmail` (an address the owner is happy to publish) before sharing the
    app; Google consent screen: privacy policy link `https://<pages>.pages.dev/privacy`,
    then Audience → Publish app (SETUP.md §4.7).
@@ -305,7 +304,20 @@ https://<ref>.supabase.co https://*.open-meteo.com`, `style-src 'self' 'unsafe-i
   made on the phone and go only where the user sends them. Headless Chrome: 9/9 (JPEG handed
   to the share sheet with the right name/title/caption, 1080×1350, plan + candidate sharing,
   download fallback, outline present, no console errors).
-- Tests: 349 Vitest, 125 pgTAP.
+- **Content-Security-Policy** (`src/lib/csp.ts` + a Vite plugin): the build writes it into
+  the `/*` block of `dist/_headers`: own origin for scripts, Supabase (HTTPS + realtime
+  socket) and the 3 Open-Meteo APIs for connections, Supabase + data:/blob: for images,
+  `frame-ancestors 'none'`, `object-src 'none'`. Tested on the production build served by
+  `wrangler pages dev` (applies `_headers` like Pages): 11/11, every screen incl. the service
+  worker, Share and bulk add's Web Workers, zero violations.
+- **Fix: closet photos broke once the service worker took over** (found by the CSP run; same
+  failure without CSP): the photo route's cache-key function used `URL`, imported in
+  vite.config.ts, which the config bundler renamed to `URL$1` in sw.js → ReferenceError in
+  the worker → every photo `net::ERR_FAILED` from the second visit on. Now plain string
+  operations; `scripts/check-sw.mjs` runs after every build (also on Cloudflare) and fails if
+  sw.js contains a renamed name. Checked: photos load under the worker, cache keys have no
+  token, a reload with re-signed URLs downloads 0 photos.
+- Tests: 357 Vitest, 125 pgTAP.
 
 ## Hard constraints
 
@@ -337,23 +349,23 @@ via npm scripts or `npx supabase`) · tsx 4 (runs `engine:demo`). Postgres 17 lo
 
 ## Commands
 
-| Command                           | What it does                                                    |
-| --------------------------------- | --------------------------------------------------------------- |
-| `npm run dev`                     | Dev server at http://localhost:5173 (no service worker)         |
-| `npm run build`                   | Typecheck + production build to `dist/` (generates `sw.js`)     |
-| `npm run preview`                 | Serve `dist/` at http://localhost:4173 (test PWA/install here)  |
-| `npm run check`                   | typecheck + lint + format check + tests (run before committing) |
-| `npm run typecheck` / `lint`      | `tsc -b` / `eslint .`                                           |
-| `npm run format` / `format:check` | Prettier write / check                                          |
-| `npm test` / `npm run test:watch` | Vitest once / watch                                             |
-| `npm run icons`                   | Regenerate PWA icons from `public/icon.svg` (commit the PNGs)   |
-| `npm run db:start` / `db:stop`    | Start/stop the local Supabase stack (Docker must be running)    |
-| `npm run db:status`               | Local URLs and keys (API, Studio, publishable key)              |
-| `npm run db:reset`                | Recreate the LOCAL database from `supabase/migrations/`         |
-| `npm run db:test`                 | pgTAP tests in `supabase/tests/` against the LOCAL database     |
-| `npm run db:types`                | Regenerate `src/lib/supabase/database.types.ts` from LOCAL      |
-| `npm run db:push:prod -- --yes`   | Apply new migrations to the HOSTED (production) project         |
-| `npm run engine:demo`             | Print engine suggestions for the demo closets (no DB needed)    |
+| Command                           | What it does                                                      |
+| --------------------------------- | ----------------------------------------------------------------- |
+| `npm run dev`                     | Dev server at http://localhost:5173 (no service worker)           |
+| `npm run build`                   | Typecheck + build to `dist/` (`sw.js`, CSP in `_headers`) + check |
+| `npm run preview`                 | Serve `dist/` at http://localhost:4173 (test PWA/install here)    |
+| `npm run check`                   | typecheck + lint + format check + tests (run before committing)   |
+| `npm run typecheck` / `lint`      | `tsc -b` / `eslint .`                                             |
+| `npm run format` / `format:check` | Prettier write / check                                            |
+| `npm test` / `npm run test:watch` | Vitest once / watch                                               |
+| `npm run icons`                   | Regenerate PWA icons from `public/icon.svg` (commit the PNGs)     |
+| `npm run db:start` / `db:stop`    | Start/stop the local Supabase stack (Docker must be running)      |
+| `npm run db:status`               | Local URLs and keys (API, Studio, publishable key)                |
+| `npm run db:reset`                | Recreate the LOCAL database from `supabase/migrations/`           |
+| `npm run db:test`                 | pgTAP tests in `supabase/tests/` against the LOCAL database       |
+| `npm run db:types`                | Regenerate `src/lib/supabase/database.types.ts` from LOCAL        |
+| `npm run db:push:prod -- --yes`   | Apply new migrations to the HOSTED (production) project           |
+| `npm run engine:demo`             | Print engine suggestions for the demo closets (no DB needed)      |
 
 ### Dev workflow (agreed)
 
@@ -389,12 +401,14 @@ src/
                 suggest(); demo/ = demo closets + `engine:demo` script
   lib/          adapters: env.ts, supabase/ (client, generated types), weather/ (geocoder,
                 forecast + archive, typical weather; WeatherProvider),
-                photos/ (processing, colour detection, PhotoStore, signed-URL cache)
+                photos/ (processing, colour detection, PhotoStore, signed-URL cache),
+                csp.ts (Content-Security-Policy, used by vite.config.ts at build time)
   test/         fakes (session, profile, item, query builder), supabaseMock, renderApp,
                 suggestionTables (Today/Plan table router), setup.ts (preloads lazy pages)
   styles/       index.css (Tailwind + design tokens)
 supabase/       config.jsonc, migrations/, tests/database/ (pgTAP), seed.sql (empty)
 docs/           BRIEF.md, PLAN.md, SETUP.md
+scripts/        check-sw.mjs (runs after every build)
 tools/ml-spike/ Phase 2 model spike (standalone: own package.json, ESLint-ignored, not built)
 ```
 
@@ -602,8 +616,14 @@ tools/ml-spike/ Phase 2 model spike (standalone: own package.json, ESLint-ignore
   Google consent screen need a URL); keep it in step with new data flows.
 - **Stats from the cached closet, no new query**: `wear_count`/`last_worn_on` are already kept
   by `log_wear()`; "forgotten" counts never-worn items from the day they were added.
-- **No CSP yet**: can't be tested before the deploy (`vite preview` ignores `_headers`); see
-  the post-deploy list.
+- **CSP generated at build time from VITE_SUPABASE_URL** (`src/lib/csp.ts`, plugin in
+  vite.config.ts → `dist/_headers`): the policy names the Supabase project, which differs
+  between local, CI and production, so a hand-written line would be wrong somewhere. No
+  inline scripts (none in index.html), `'unsafe-inline'` for styles only (React `style`).
+  **A new external service must be added to `src/lib/csp.ts`** or the browser blocks it.
+- **Runtime-caching functions use only their arguments** (`scripts/check-sw.mjs` after
+  every build): vite-plugin-pwa copies them into sw.js as source text, where the config's
+  imports don't exist.
 - **Delete account = a SQL function, not an Edge Function**: `delete_account()` is SECURITY
   DEFINER with no arguments and deletes only `auth.uid()`, so there's no service-role key to
   store anywhere and the local stack (no Edge runtime) can test it. Google Play requires
@@ -695,8 +715,14 @@ tools/ml-spike/ Phase 2 model spike (standalone: own package.json, ESLint-ignore
 - Lazy routes: a page test that queries right after `renderApp()` relies on
   `src/test/setup.ts` (preloaded pages). New lazy pages must go through `lazyPage()` or
   their tests will see the loading skeleton first.
-- `vite preview` serves `dist/` but ignores `public/_headers` (Cloudflare-only): security
-  headers can only be checked on a deploy.
+- `vite preview` serves `dist/` but ignores `_headers` (Cloudflare-only). To test headers
+  locally: `npm run build`, then in any folder `npx wrangler@4 pages dev <repo>/dist --port
+8788 --ip 127.0.0.1` (set `WRANGLER_SEND_METRICS=false` first; no Cloudflare login needed).
+- **vite-plugin-pwa serialises `runtimeCaching` functions with `toString()`**: the config is
+  bundled first, so an imported name used inside them is renamed (`URL` → `URL$1`) and the
+  copy throws in the service worker. Symptom: photos fine in `npm run dev` and on the first
+  visit, then `net::ERR_FAILED` once the worker controls the page. Caught by the CSP check
+  (2026-12-31; the earlier production checks only used demo items, which have no photos).
 - Offline, TanStack Query PAUSES queries (`networkMode: 'online'`) instead of failing them:
   a page shows its loading skeleton, not its error message, until the connection is back.
 - The production build has no dev sign-in. Browser scripts against `npm run preview` create
