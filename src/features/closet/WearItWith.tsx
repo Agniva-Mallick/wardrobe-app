@@ -115,15 +115,17 @@ export function WearItWith({ item }: { item: Item }) {
                 key={entry.occasion}
                 type="button"
                 aria-pressed={entry.occasion === occasion}
-                // "College, 4 outfits": the visible "College 4" alone reads as a bare number.
-                aria-label={`${occasionLabel(entry.occasion)}, ${outfitsLabel(entry.count, MAX)}`}
+                // "College 4 outfits": the visible "College 4" alone reads as a bare number. The
+                // name must contain the visible text (WCAG 2.5.3, so voice control works).
+                aria-label={`${occasionLabel(entry.occasion)} ${outfitsLabel(entry.count, MAX)}`}
                 onClick={() => {
                   pick(entry.occasion);
                 }}
-                className="flex min-h-11 shrink-0 items-center gap-1.5 rounded-full border border-stone-300 bg-white px-4 text-sm font-medium whitespace-nowrap aria-pressed:border-brand-700 aria-pressed:bg-brand-700 aria-pressed:text-white"
+                className="flex min-h-11 shrink-0 items-center rounded-full border border-stone-300 bg-white px-4 text-sm font-medium whitespace-nowrap aria-pressed:border-brand-700 aria-pressed:bg-brand-700 aria-pressed:text-white"
               >
-                {occasionLabel(entry.occasion)}
-                <span className="text-xs opacity-75">
+                {occasionLabel(entry.occasion)}{' '}
+                {/* Same colour as the label: a faded count on teal failed contrast (3.7:1). */}
+                <span className="ml-1.5 text-xs font-semibold tabular-nums">
                   {entry.count >= MAX ? `${String(MAX)}+` : entry.count}
                 </span>
               </button>

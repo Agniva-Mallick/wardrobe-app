@@ -150,7 +150,7 @@ describe('ItemDetailPage', () => {
       expect(section.textContent).toContain('Goes into 2 outfits from your closet.');
       // The usual day (college) first; every occasion where jeans work has a chip.
       expect(
-        screen.getByRole('button', { name: 'College, 2 outfits' }).getAttribute('aria-pressed'),
+        screen.getByRole('button', { name: 'College 2 outfits' }).getAttribute('aria-pressed'),
       ).toBe('true');
       expect(screen.queryByRole('button', { name: /^Gym/ })).toBeNull();
 
@@ -170,10 +170,10 @@ describe('ItemDetailPage', () => {
       await user.click(screen.getByRole('button', { name: 'Start over' }));
       expect(within(section).getAllByRole('listitem', { name: /^Outfit/ })).toHaveLength(2);
 
-      await user.click(screen.getByRole('button', { name: 'Casual hangout, 2 outfits' }));
+      await user.click(screen.getByRole('button', { name: 'Casual hangout 2 outfits' }));
       expect(
         screen
-          .getByRole('button', { name: 'Casual hangout, 2 outfits' })
+          .getByRole('button', { name: 'Casual hangout 2 outfits' })
           .getAttribute('aria-pressed'),
       ).toBe('true');
       // Nothing here is logged as a suggestion.

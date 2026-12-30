@@ -330,7 +330,7 @@ After the deploy (owner steps above first), in order:
   the 34-item demo closets: ≤ 3.1 ms per item for the counts. Every chip gives at least one
   outfit on both demo closets (checked for all 68 items). The page chunk is 4.5 KB gzip; the
   engine chunk is shared with Today/Plan; first load unchanged. Headless Chrome: 12/12
-  (counts, chips, distinct bottoms, a shirt's chinos in the wash still used, `?with=` + Back,
+  (counts, chips, distinct bottoms, every bottom in the wash and still used, `?with=` + Back,
   Other outfits, a sherwani given `?with=college` falls back to Sangeet, nothing logged, no
   console errors). This is the groundwork for Phase 3 gap analysis (the same counting with a
   made-up item).
@@ -351,6 +351,11 @@ After the deploy (owner steps above first), in order:
   by a browser check). Only a new PATH scrolls (occasion chips change `?with=` and stay put),
   Back/Forward is left to the browser. The item page is keyed by id, so an open delete
   confirmation or a shuffle doesn't carry over to the next item. Headless Chrome: 5/5.
+- Lighthouse (mobile, production build): item page with "Wear it with" (two URLs) and Profile
+  with "Download my data" 100/100/100/100. The first run found two accessibility misses on the
+  chips (fixed): a faded count on the teal "picked" chip (3.7:1 contrast) and an accessible name
+  ("College, 29 outfits") that didn't contain the visible text ("College 29"); now
+  "College 29 outfits".
 - Tests: 380 Vitest, 125 pgTAP.
 
 ## Hard constraints
