@@ -115,7 +115,8 @@ Slice 5 done (outfit engine, `src/engine/`, pure TS; demo closets), 111 engine t
   in laundry, at the istriwala, lent, stored). Profile + empty closet: "Load … closet" (ONE
   insert, `is_demo`, "Demo" badge) / "Clear demo items" (hard delete after a confirm; own
   items untouched). Headless Chrome on the local stack: 8/8 checks.
-- `npm run engine:demo` prints 7 scenarios × 2 closets + a Shuffle (fixed date and seed).
+- `npm run engine:demo` prints 7 scenarios × 2 closets + a Shuffle (fixed date and seed), and
+  (since 2026-12-31) "Wear it with" for a kurta: its outfit counts per occasion and 3 ideas.
 - Tests: 249 Vitest in total. Bundle 205 KB gzip (+4 KB: demo data and panel; the engine
   itself ships with slice 6).
 

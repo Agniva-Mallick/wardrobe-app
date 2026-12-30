@@ -6,6 +6,7 @@
 import { occasionLabel, type OccasionId } from '@/domain/occasions';
 import { suggestOutfits } from '../suggest';
 import type { SuggestResult, Weather } from '../types';
+import { outfitCountsWith, wholeCloset } from '../unlocks';
 import { DEMO_CLOSET_IDS, DEMO_CLOSETS, demoEngineItems } from './closets';
 
 const TODAY = '2026-12-15';
@@ -99,4 +100,31 @@ for (const closet of DEMO_CLOSET_IDS) {
   });
   console.log('\nCollege · Shuffle (new seed, first 3 excluded)');
   print(shuffled, performance.now() - start);
+
+  // "Wear it with" (item page): the first kurta, counted and dressed from the whole closet.
+  const closetNow = wholeCloset(items);
+  const kurta = closetNow.find(
+    (item) => item.subcategory === 'kurta' || item.subcategory === 'kurti',
+  );
+  if (kurta) {
+    const countStart = performance.now();
+    const counts = outfitCountsWith(kurta.id, closetNow, TODAY);
+    const countMs = performance.now() - countStart;
+    const chips = counts.byOccasion
+      .map((entry) => `${occasionLabel(entry.occasion)} ${String(entry.count)}`)
+      .join(', ');
+    console.log(
+      `\nWear it with · ${kurta.name}: goes into ${String(counts.total)} outfits [${countMs.toFixed(1)} ms]\n  ${chips}`,
+    );
+    const anchorStart = performance.now();
+    const anchored = suggestOutfits({
+      occasion: 'college',
+      date: TODAY,
+      weather: null,
+      items: closetNow,
+      seed: 7,
+      anchorItemId: kurta.id,
+    });
+    print(anchored, performance.now() - anchorStart);
+  }
 }
