@@ -330,7 +330,8 @@ After the deploy (owner steps above first), in order:
   "fair" (`unlocks.minHarmony` 0.6), distinct outfits over all occasions, stops at 99). Speed on
   the 34-item demo closets: ≤ 3.1 ms per item for the counts. Every chip gives at least one
   outfit on both demo closets (checked for all 68 items). The page chunk is 4.5 KB gzip; the
-  engine chunk is shared with Today/Plan; first load unchanged. Headless Chrome: 12/12
+  engine chunk is shared with Today/Plan; first load unchanged. A piece that is away says so
+  under its photo ("In laundry", "Lent to Riya"; Plan's `pieceWarning`). Headless Chrome: 13/13
   (counts, chips, distinct bottoms, every bottom in the wash and still used, `?with=` + Back,
   Other outfits, a sherwani given `?with=college` falls back to Sangeet, nothing logged, no
   console errors). This is the groundwork for Phase 3 gap analysis (the same counting with a

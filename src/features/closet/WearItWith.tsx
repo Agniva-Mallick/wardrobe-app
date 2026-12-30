@@ -10,6 +10,7 @@ import { localIsoDate } from '@/engine/dates';
 import { toEngineItem } from '@/engine/items';
 import { suggestOutfits } from '@/engine/suggest';
 import { outfitCountsWith, wholeCloset } from '@/engine/unlocks';
+import { pieceWarning } from '@/features/plan/planData';
 import { useProfile } from '@/features/profile/api';
 import { OutfitPieces, OutfitReasons } from '@/features/suggestions/OutfitPieces';
 import { defaultOccasion } from '@/features/suggestions/suggestionData';
@@ -143,7 +144,12 @@ export function WearItWith({ item }: { item: Item }) {
                   <OutfitPieces
                     pieces={suggestion.pieces
                       .filter((piece) => piece.item.id !== item.id)
-                      .map((piece) => ({ id: piece.item.id, fallbackName: piece.item.name }))}
+                      .map((piece) => ({
+                        id: piece.item.id,
+                        fallbackName: piece.item.name,
+                        // Ideas include clothes that are away; say which ("In laundry").
+                        warning: pieceWarning(itemsById.get(piece.item.id), today, today),
+                      }))}
                     itemsById={itemsById}
                     nameOf={itemDisplayName}
                   />

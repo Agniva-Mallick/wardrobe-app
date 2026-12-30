@@ -156,6 +156,8 @@ describe('ItemDetailPage', () => {
 
       const outfits = within(section).getAllByRole('listitem', { name: /^Outfit/ });
       expect(outfits).toHaveLength(2);
+      // The black tee is in the wash: its card says so.
+      expect(within(section).getAllByText('In laundry')).toHaveLength(1);
       for (const outfit of outfits) {
         // The jeans themselves aren't repeated in every card.
         const names = within(outfit)
