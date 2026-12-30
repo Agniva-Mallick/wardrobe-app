@@ -19,7 +19,9 @@ plan for today shows at the top of Today), closet stats on Profile, a privacy pa
 Delete account (photos, closet and history removed from the server at once). Pages
 load on demand (first load ≈ 167 KB gzip) and the app shell works offline. No clothes yet?
 "Load demo closet" on Today or Profile, or `npm run engine:demo`. Next: the first deploy
-(see Deploying), then Phase 2. See [docs/PLAN.md](docs/PLAN.md) for the roadmap.
+(see Deploying), then Phase 2 (on-phone garment tagging and background removal; models
+measured in [tools/ml-spike/](tools/ml-spike/README.md)). See [docs/PLAN.md](docs/PLAN.md)
+for the roadmap.
 
 Weather data by [Open-Meteo.com](https://open-meteo.com/) (free for non-commercial use).
 
@@ -163,6 +165,7 @@ supabase/
   migrations/     schema, RLS policies, storage, functions
   tests/database/ pgTAP tests
 docs/             brief, agreed plan, one-time setup
+tools/ml-spike/   Phase 2 model measurements (standalone, own package.json, not deployed)
 ```
 
 ## Deploying

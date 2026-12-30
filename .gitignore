@@ -30,3 +30,9 @@ Thumbs.db
 # logs
 *.log
 npm-debug.log*
+
+# Phase 2 model spike: downloaded photos, results and the Chrome profile (models cache).
+# Here, not in tools/ml-spike/.gitignore, because Prettier only reads the root .gitignore.
+tools/ml-spike/photos/
+tools/ml-spike/out/
+tools/ml-spike/chrome-profile/

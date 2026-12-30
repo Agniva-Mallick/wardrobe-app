@@ -64,7 +64,7 @@ Open from slice 2 (owner steps, in order; do these before or alongside slice 4):
    `npx supabase link --project-ref wglleuorlfycunodqoxn` (types the DB password). Then
    `npm run db:push:prod -- --dry-run`, `npm run db:push:prod -- --yes`, and confirm with
    `npx supabase migration list --remote`. The dry run should list every migration up to
-   `…_plans.sql` (slice 7) and `…_delete_account.sql` (2026-12-31).
+   `…_plans.sql` (slice 7), `…_delete_account.sql` and `…_unlog_wear.sql` (both 2026-12-31).
 2. Google OAuth client (SETUP.md §4) → paste ID/secret into the hosted dashboard (§3.3) and
    into local `supabase/.env` → `db:stop`/`db:start` → test "Continue with Google" locally.
 3. Cloudflare Pages (SETUP.md §5): `VITE_SUPABASE_URL=https://wglleuorlfycunodqoxn.supabase.co`,
@@ -248,9 +248,9 @@ https://<ref>.supabase.co https://*.open-meteo.com`, `style-src 'self' 'unsafe-i
    then Audience → Publish app (SETUP.md §4.7).
 4. On the phone: Profile → Delete account with a throwaway Google account (checks
    `delete_account()` on the HOSTED database; locally it passed, see "After Phase 1").
-5. Then Phase 2 (BRIEF "Later phases"): write a PLAN section first. On-device background
-   removal + auto-tagging (open-source models in the browser, e.g. ONNX/WebGPU; photos never
-   leave the phone), which also fixes colour detection on plain backgrounds.
+5. Then Phase 2: the PLAN section is written (docs/PLAN.md "Phase 2 plan", a DRAFT that needs
+   the owner's OK; measured models, decisions, slices P2-1 to P2-4). First step: measure the
+   models on the owner's phone (`tools/ml-spike/README.md`, USB port forwarding, ~10 min).
 
 ### After Phase 1 (2026-12-31)
 
@@ -286,6 +286,13 @@ https://<ref>.supabase.co https://*.open-meteo.com`, `style-src 'self' 'unsafe-i
   item's counts exactly as before, suggestion "shown", Today card reset). Known limits (in
   the migration): no wash history, so an old wear lowers today's wash count; demo items'
   made-up "last worn" becomes empty after an undo.
+- **Phase 2 spike** (`tools/ml-spike/`, own package.json, not built or linted): browser
+  harness (transformers.js 4.4 + onnxruntime-web 1.31, WASM) + 32 checked Commons photos
+  (`photos.json`, licences kept, files not committed). Tagging over all 50 types:
+  Marqo-FashionSigLIP int8 26/32 top-1 (30/32 top-3, 343 ms per photo on 4 laptop threads)
+  vs OpenAI CLIP B/32 16/32; 4-bit Marqo same accuracy but 2× slower on WASM. Background:
+  U²-Netp (4.4 MB, 440–990 ms) beats MODNet (portrait model). Results, exclusions (licences) and
+  the proposed design are in PLAN's "Phase 2 plan".
 - Tests: 323 Vitest, 125 pgTAP.
 
 ## Hard constraints
@@ -376,6 +383,7 @@ src/
   styles/       index.css (Tailwind + design tokens)
 supabase/       config.jsonc, migrations/, tests/database/ (pgTAP), seed.sql (empty)
 docs/           BRIEF.md, PLAN.md, SETUP.md
+tools/ml-spike/ Phase 2 model spike (standalone: own package.json, ESLint-ignored, not built)
 ```
 
 - Routes: public (`/sign-in`, `/auth/callback`, `/privacy`) → `RequireAuth` (`/onboarding`) →

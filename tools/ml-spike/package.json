@@ -1,0 +1,16 @@
+{
+  "name": "wardrobe-ml-spike",
+  "private": true,
+  "type": "module",
+  "description": "Phase 2 model spike: on-device garment tagging and background removal (not part of the app build)",
+  "scripts": {
+    "photos": "node fetch-photos.mjs",
+    "serve": "node serve.mjs",
+    "spike": "node run.mjs"
+  },
+  "dependencies": {
+    "@huggingface/transformers": "4.4.0",
+    "onnxruntime-web": "1.31.1",
+    "puppeteer-core": "26.3.0"
+  }
+}

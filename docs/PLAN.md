@@ -160,3 +160,125 @@ checks + migrations/pgTAP from scratch).
 | 6   | Today: occasion picker, weather, suggestions, Wore it / 👍 / Skip / Shuffle, logging, wash prompt, "Log what I wore", laundry → ironing → clean                                                             |
 | 7   | Plan: date + occasion → suggestions → save; upcoming list; reserved-item penalty                                                                                                                            |
 | 8   | Hardening: PWA install (Android, iOS check), privacy page, closet stats, Lighthouse, README deploy; stretch: delete account (Edge Function)                                                                 |
+
+## Phase 2 plan (draft, 2026-12-31)
+
+**Draft: needs the owner's OK before building.** Goal: the user takes a photo and the app
+proposes the clothing type and reads the colours from the garment alone (not the bed under
+it). The user confirms with a tap. Photos never leave the phone.
+
+### Constraints
+
+- **On the phone only**, open-source models whose licence allows commercial use (the app may
+  earn money later).
+- **₹0.** Models are fetched from the Hugging Face CDN (free, CORS, pinned to a commit).
+  Cloudflare Pages caps a file at 25 MiB, so the model files (50–90 MB) can't be hosted there
+  anyway.
+- **Mid-range Android phones**, many without WebGPU: plan for WASM on the CPU, treat WebGPU as
+  a bonus.
+- **Mobile data:** a 90 MB download must be opt-in, happen once, and say "Wi-Fi recommended".
+
+### Spike (2026-12-31, `tools/ml-spike/`)
+
+**How it was measured.**
+
+- transformers.js 4.4 and onnxruntime-web 1.31 on the WASM backend, in headless Chrome on the
+  dev laptop (i5-12450HX).
+- 32 openly licensed Wikimedia Commons photos covering 15 of the 50 types, labels checked by
+  eye.
+- Zero-shot over all 50 types, with 3 prompt templates per type.
+- **Treat the accuracy as indicative only:** the set is small, and most photos show people
+  wearing the clothes rather than clothes laid flat.
+- Times are per photo after warm-up. Columns: 4 threads / 1 thread / 1 thread with the CPU
+  throttled 4× (a rough phone stand-in).
+- With 4 threads, timings varied up to 2× between runs on the laptop (performance vs
+  efficiency cores, heat), so those cells give the range seen. Single-thread numbers were
+  steadier. Marqo's 4-thread time repeated at 323–343 ms.
+
+| Tagging model                        | Licence    | Vision file          | Top-1 | Top-3 | Slot  | ms per photo     |
+| ------------------------------------ | ---------- | -------------------- | ----- | ----- | ----- | ---------------- |
+| OpenAI CLIP ViT-B/32 (Xenova export) | MIT        | 85 MB int8           | 16/32 | 24/32 | 27/32 | 124 / – / –      |
+| **Marqo-FashionSigLIP** (ViT-B/16)   | Apache-2.0 | **90 MB int8**       | 26/32 | 30/32 | 30/32 | 343 / 564 / 1529 |
+| Marqo-FashionSigLIP, 4-bit           | Apache-2.0 | 58 MB q4, 53 MB bnb4 | 26/32 | 29/32 | 30/32 | 723 (q4), 732    |
+
+| Background model | Licence    | File            | ms per photo          | On the 32 photos                                                           |
+| ---------------- | ---------- | --------------- | --------------------- | -------------------------------------------------------------------------- |
+| **U²-Netp**      | Apache-2.0 | **4.4 MB**      | 440–990 / 1136 / 3033 | clean on flat-lay, hangers, shoes; failed on a shirt still in plastic      |
+| MODNet           | Apache-2.0 | 25 MB (6 MB q8) | 700–1030 / 1310 / –   | a portrait model: holes in kurtas and sherwanis, loses or mangles footwear |
+
+**Runtime size.** onnxruntime-web's WASM file is 14.2 MB (3.6 MB gzip, 2.3 MB brotli), plus
+16 KB of JS. The WebGPU build's file is 28 MB, over the Pages limit.
+
+**Excluded:**
+
+- RMBG-1.4: non-commercial licence.
+- MobileCLIP: Apple research licence.
+- `@imgly/background-removal`: AGPL.
+- ISNet ONNX copies: their licence labels disagree (MIT vs AGPL); 42 MB int8.
+- BiRefNet-lite and BEN2: MIT, but 109–209 MB.
+- FashionCLIP: only a 577 MB ONNX file.
+- Clothes-segmentation SegFormers: licence unclear.
+
+### Decisions (proposed)
+
+1. **Marqo-FashionSigLIP for the type.** It got 10 more of 32 right than CLIP, and it's
+   Apache-2.0.
+   - The int8 vision file is twice as fast on WASM as the 4-bit ones, with the same accuracy.
+   - 4-bit stays the fallback if the 90 MB download proves too much; decide after the phone
+     measurement.
+2. **Only the vision half ships.**
+   - The label embeddings (50 types; patterns and fabrics later) are computed at build time
+     by a Node script and committed: about 150 KB as float32, about 40 KB as int8.
+   - The 106 MB text model never reaches a phone.
+3. **Raw onnxruntime-web in the app, not transformers.js.**
+   - With the labels precomputed, the work is resize to 224 → normalise → run → cosine
+     against the label vectors.
+   - transformers.js would add 150 KB gzip of code we'd barely use.
+4. **U²-Netp first for colour detection only.**
+   - The mask replaces the border-pixel guess. The stored photo stays as taken.
+   - If the mask looks wrong (less than 5% or more than 95% of the photo kept), fall back to
+     today's heuristic.
+   - Saving a cut-out photo can come later; it needs an image format with transparency and
+     bigger files.
+5. **Opt-in download.**
+   - Profile → "Smart tagging (≈ 95 MB, once, Wi-Fi recommended)", with progress, kept in
+     Cache Storage (ask for `navigator.storage.persist()`), and removable.
+   - Without it the app works exactly as it does today.
+6. **Runs in the existing photo Web Workers** (bulk add's pool), so the main thread never
+   blocks.
+   - Results pre-fill the type and colours but never overwrite a field the user changed (the
+     same rule as the tagging defaults).
+   - The UI shows "Looks like: Kurta" plus the top 3 as one-tap chips. It pre-selects only
+     when the model is confident; the threshold gets tuned on the owner's own photos.
+7. **WASM first, WebGPU only if the phone needs it.** The WebGPU runtime would have to come
+   from a CDN.
+8. **Threads need cross-origin isolation** (COOP + COEP headers). They gave 1.7× for Marqo
+   (564 → about 330 ms) and 1.1–2.6× for U²-Netp (1136 → 440–990 ms).
+   - Supabase photos already load with CORS, and Google sign-in is a redirect, not a popup,
+     so the headers should fit.
+   - Test on the deploy, together with the CSP.
+9. **Later, personal tagging.** Keep each item's image embedding (768 numbers, about 1.5 KB
+   as float16).
+   - Nearest neighbours among the user's own tagged items should beat zero-shot on their
+     photos and their room.
+   - The same vectors give "you already own something like this" in bulk add (duplicates)
+     and Phase 3's "do I own something similar?".
+10. **Privacy page:** add that the model files come from Hugging Face, which sees the IP
+    address like any CDN. Photos still never leave the phone.
+
+**Phone estimate.** A mid-range Android phone is about 3–4× slower per core than the laptop.
+
+- On 1 thread: about 2 s per photo for the type and about 4 s for the mask.
+- With threads: about half that.
+- Bulk add stays usable because cards are processed ahead while the user tags (a card takes
+  a person 5–10 s).
+- **This is an estimate. Measure on the owner's phone first** (`tools/ml-spike/README.md`).
+
+### Slices (proposed)
+
+| #    | Slice                                                                                                                                                                                                                                                                                        |
+| ---- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| P2-1 | Phone measurement (spike page through USB port forwarding), then `lib/ml/`: a `ModelStore` (download with progress, pinned revision, Cache Storage, delete), the onnxruntime-web WASM runtime from our own origin, Profile opt-in. Decide int8 vs 4-bit and COOP/COEP from the phone numbers |
+| P2-2 | Type suggestion: build-time label embeddings script, `suggestType(image)` in the photo worker, top-3 chips in single add and bulk add, confidence threshold tuned on the owner's photos; count how often the suggestion is accepted (a local counter first)                                  |
+| P2-3 | Garment mask for colours: U²-Netp in the worker, colour detection from garment pixels with the old heuristic as fallback; re-check the slice 3 failure (a dress on white paper)                                                                                                              |
+| P2-4 | Optional: patterns and fabrics (needs a labelled set of the owner's clothes to measure first), item embeddings for duplicate detection                                                                                                                                                       |

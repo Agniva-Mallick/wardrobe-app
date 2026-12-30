@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Wardrobe ML spike</title>
+    <!-- transformers.js imports "onnxruntime-web/webgpu"; map it to the WASM-only build, which is
+         what an app without WebGPU would ship (its .wasm is 14 MB, the WebGPU one 28 MB). -->
+    <script type="importmap">
+      {
+        "imports": {
+          "onnxruntime-web/webgpu": "/node_modules/onnxruntime-web/dist/ort.wasm.min.mjs"
+        }
+      }
+    </script>
+    <style>
+      body {
+        font:
+          15px system-ui,
+          sans-serif;
+        margin: 16px;
+        max-width: 640px;
+      }
+      button {
+        font: inherit;
+        padding: 12px 16px;
+        margin: 4px 4px 4px 0;
+      }
+      pre {
+        white-space: pre-wrap;
+        background: #f4f4f4;
+        padding: 12px;
+        font-size: 13px;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>Wardrobe ML spike</h1>
+    <p id="env">loading…</p>
+    <label
+      >Threads
+      <select id="threads">
+        <option>1</option>
+        <option selected>4</option>
+      </select></label
+    >
+    <div>
+      <button id="tag" disabled>Tagging: Marqo-FashionSigLIP (int8, ~200 MB once)</button>
+      <button id="clip" disabled>Tagging: OpenAI CLIP B/32 (int8, ~150 MB once)</button>
+      <button id="bg" disabled>Background: U²-Netp (4 MB)</button>
+    </div>
+    <pre id="log"></pre>
+    <script type="module" src="/spike.js"></script>
+  </body>
+</html>
