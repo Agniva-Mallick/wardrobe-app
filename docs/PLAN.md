@@ -137,8 +137,13 @@ As built (slice 7, 2026-12-21):
 As built (slice 8, 2026-12-29): lazy route pages + named library chunks (first load 167 KB
 gzip), `zod/mini`, error boundary with Reload, privacy page (`/privacy`, public), closet
 stats on Profile, robots.txt, Lighthouse mobile 100 in all four categories on every page.
-Not done yet: Content-Security-Policy (needs the deployed site to test), delete account
-(stretch; owner's call), real-phone install checks (need the deploy).
+Not done yet: Content-Security-Policy (needs the deployed site to test), real-phone install
+checks (need the deploy).
+
+As built after Phase 1 (2026-12-31): **delete account** as a SQL function instead of the
+Edge Function sketched in slice 8: the app deletes the photo files through the Storage API,
+then `delete_account()` (SECURITY DEFINER, deletes only `auth.uid()`; all tables cascade)
+removes the user. It refuses while photos remain, so no file is ever orphaned.
 
 ## Slices
 

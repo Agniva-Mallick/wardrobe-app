@@ -1,7 +1,14 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useState } from 'react';
+import { rememberAccountDeleted } from '@/features/auth/accountDeletedNotice';
 import { useSession } from '@/features/auth/authContext';
+import { forgetShownScreens } from '@/features/suggestions/shownLog';
+import { forgetCachedPhotos } from '@/lib/photos/photoUrls';
+import { supabasePhotoStore } from '@/lib/photos/supabasePhotoStore';
 import { supabase } from '@/lib/supabase/client';
+import { forgetStoredSession } from '@/lib/supabase/forgetStoredSession';
 import type { Profile, ProfileUpdate } from '@/lib/supabase/types';
+import { deleteAccount, type DeleteProgress } from './deleteAccount';
 
 export const profileKeys = {
   detail: (userId: string) => ['profile', userId] as const,
@@ -49,4 +56,40 @@ export function useUpdateProfile() {
       queryClient.setQueryData(profileKeys.detail(userId), profile);
     },
   });
+}
+
+/**
+ * Deletes the account and everything in it (Profile → Delete account), then signs this phone
+ * out. `progress` drives the "Deleting photos… 40 of 120" line.
+ */
+export function useDeleteAccount() {
+  const userId = useSession().user.id;
+  const [progress, setProgress] = useState<DeleteProgress | null>(null);
+  const mutation = useMutation({
+    mutationFn: async () => {
+      await deleteAccount(
+        userId,
+        {
+          photos: supabasePhotoStore,
+          deleteUser: async () => {
+            const { error } = await supabase.rpc('delete_account');
+            if (error) throw error;
+          },
+        },
+        setProgress,
+      );
+      rememberAccountDeleted();
+      // The server ignores a sign-out for a user that no longer exists and supabase-js then
+      // clears this phone; SIGNED_OUT clears the caches (AuthProvider) and the route guard
+      // shows the sign-in page. Offline, supabase-js would keep the session, so do it by hand.
+      const { error } = await supabase.auth.signOut({ scope: 'local' });
+      if (error) {
+        forgetShownScreens();
+        await forgetCachedPhotos();
+        forgetStoredSession();
+        window.location.replace('/sign-in');
+      }
+    },
+  });
+  return { ...mutation, progress };
 }

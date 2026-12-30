@@ -3,6 +3,7 @@ import { cleanup, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { addDays, localIsoDate } from '@/engine/dates';
+import { rememberAccountDeleted } from '@/features/auth/accountDeletedNotice';
 import { authStates, fakeItem, fakeProfile } from '@/test/fakes';
 import { renderApp } from '@/test/renderApp';
 
@@ -30,6 +31,17 @@ describe('auth routing', () => {
     await user.click(screen.getByRole('link', { name: 'Privacy' }));
     expect(await screen.findByRole('heading', { level: 1, name: 'Privacy' })).toBeTruthy();
     expect(screen.getByRole('heading', { name: 'Your photos' })).toBeTruthy();
+  });
+
+  it('says once on the sign-in page that the account was deleted', () => {
+    rememberAccountDeleted();
+    renderApp('/sign-in', { auth: authStates.signedOut });
+    expect(screen.getByRole('status').textContent).toContain('Your account and everything in it');
+    cleanup();
+
+    // A reload of the sign-in page doesn't repeat it.
+    renderApp('/sign-in', { auth: authStates.signedOut });
+    expect(screen.queryByRole('status')).toBeNull();
   });
 
   it('sends signed-out visitors to the sign-in page', () => {

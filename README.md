@@ -12,7 +12,8 @@ Today screen (pick an occasion, see the weather and three outfits, Wore it / Lik
 Shuffle, "Log what I wore", wash reminders, laundry → istriwala → closet) and Plan (pick a
 date up to a year ahead and an occasion, get three outfits with the forecast or the typical
 weather for those dates, save one; upcoming plans warn about pieces in the wash or lent; a
-plan for today shows at the top of Today), closet stats on Profile and a privacy page. Pages
+plan for today shows at the top of Today), closet stats on Profile, a privacy page and
+Delete account (photos, closet and history removed from the server at once). Pages
 load on demand (first load ≈ 167 KB gzip) and the app shell works offline. No clothes yet?
 "Load demo closet" on Today or Profile, or `npm run engine:demo`. Next: the first deploy
 (see Deploying), then Phase 2. See [docs/PLAN.md](docs/PLAN.md) for the roadmap.
@@ -184,7 +185,8 @@ Production environment variables (`VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABL
 `NODE_VERSION=24`) are set in Cloudflare Pages → Settings → Environment variables.
 
 After the first deploy, check on a phone: sign-in with Google, install the app, add an item
-with the camera, `https://<pages>.pages.dev/privacy` opens directly (Cloudflare serves the
+with the camera, Profile → Delete account works (try it with a throwaway Google account),
+`https://<pages>.pages.dev/privacy` opens directly (Cloudflare serves the
 SPA for any path because there is no `404.html`), and DevTools → Application shows the
 service worker and the `_headers` (Network tab). Before sharing the app with others, set
 `contactEmail` in `src/app/brand.ts` (shown on the privacy page).

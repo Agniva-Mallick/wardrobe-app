@@ -1,8 +1,9 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, Navigate } from 'react-router';
 import { brand } from '@/app/brand';
 import { Button } from '@/components/ui/Button';
 import { supabase } from '@/lib/supabase/client';
+import { clearAccountDeletedNotice, hasAccountDeletedNotice } from './accountDeletedNotice';
 import { useAuth } from './authContext';
 import { DevSignInForm } from './DevSignInForm';
 import { GoogleLogo } from './GoogleLogo';
@@ -11,6 +12,11 @@ export function SignInPage() {
   const auth = useAuth();
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // Read once, then cleared, so a reload of the sign-in page doesn't repeat it.
+  const [accountDeleted] = useState(hasAccountDeletedNotice);
+  useEffect(() => {
+    clearAccountDeletedNotice();
+  }, []);
 
   if (auth.status === 'signed_in') return <Navigate to="/today" replace />;
 
@@ -30,6 +36,14 @@ export function SignInPage() {
 
   return (
     <main className="mx-auto flex min-h-dvh max-w-sm flex-col justify-center px-6 py-10">
+      {accountDeleted ? (
+        <p
+          role="status"
+          className="mb-8 rounded-xl border border-stone-200 bg-white p-4 text-sm text-stone-700"
+        >
+          Your account and everything in it has been deleted.
+        </p>
+      ) : null}
       <img src="/icon.svg" alt="" className="size-16 rounded-2xl" />
       <h1 className="mt-6 text-3xl font-bold tracking-tight">{brand.name}</h1>
       <p className="mt-2 text-stone-600">

@@ -1,4 +1,4 @@
-import { LogOut, ShieldCheck } from 'lucide-react';
+import { LogOut, ShieldCheck, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import { ButtonLink } from '@/components/ui/ButtonLink';
 import { Button } from '@/components/ui/Button';
@@ -95,6 +95,11 @@ export function ProfilePage() {
         {signingOut ? null : <LogOut aria-hidden className="size-5" />}
         Sign out
       </Button>
+
+      <ButtonLink to="/profile/delete" variant="danger-ghost" fullWidth className="mt-2">
+        <Trash2 aria-hidden className="size-5" />
+        Delete account
+      </ButtonLink>
     </>
   );
 }

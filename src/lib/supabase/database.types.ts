@@ -159,7 +159,10 @@ isOneToOne: false
             [_ in never]: never
           }
           Functions: {
-            "delete_plan":
+            "delete_account":
+{ Args: Record<PropertyKey, never>; Returns: undefined
+                           },
+"delete_plan":
 { Args: { "p_event_id": string }; Returns: undefined
                            },
 "log_wear":

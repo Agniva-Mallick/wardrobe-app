@@ -16,10 +16,12 @@ and young professionals, any gender.
 its deploy steps are still open (below). Slices 3 (closet), 4 (bulk add), 5 (outfit engine)
 and 6 (Today) done and verified locally (2026-12-15); slice 7 (Plan) done 2026-12-21;
 slice 8 (hardening) done 2026-12-29. Phase 1 code is complete; what's left is the owner's
-deploy (below) and the post-deploy checklist at the end of this section.**
+deploy (below) and the post-deploy checklist at the end of this section. Extras after
+Phase 1 (2026-12-31, overnight session with the owner's blanket OK): see "After Phase 1".**
 
-Note: commit `1221753` contains slice 6 but carries slice 5's message (a commit-message file
-mix-up). Fixing it needs an amend + force-push of `main`: only with the owner's OK.
+History fix (2026-12-31, owner's OK): slice 6's commit had slice 5's message; reworded with
+`git filter-branch --msg-filter` (tree hash checked identical) and force-pushed with a lease.
+Slice 6 is now `54602e2`; the old tips are on the LOCAL branch `backup/before-reword`.
 
 GitHub: https://github.com/Agniva-Mallick/wardrobe-app (`origin`, `main` tracks `origin/main`).
 Hosted Supabase project: ref `wglleuorlfycunodqoxn` (https://wglleuorlfycunodqoxn.supabase.co),
@@ -61,7 +63,8 @@ Open from slice 2 (owner steps, in order; do these before or alongside slice 4):
 1. Hosted DB: owner runs `npx supabase login` and
    `npx supabase link --project-ref wglleuorlfycunodqoxn` (types the DB password). Then
    `npm run db:push:prod -- --dry-run`, `npm run db:push:prod -- --yes`, and confirm with
-   `npx supabase migration list --remote`. (Slice 3 added no migrations.)
+   `npx supabase migration list --remote`. The dry run should list every migration up to
+   `…_plans.sql` (slice 7) and `…_delete_account.sql` (2026-12-31).
 2. Google OAuth client (SETUP.md §4) → paste ID/secret into the hosted dashboard (§3.3) and
    into local `supabase/.env` → `db:stop`/`db:start` → test "Continue with Google" locally.
 3. Cloudflare Pages (SETUP.md §5): `VITE_SUPABASE_URL=https://wglleuorlfycunodqoxn.supabase.co`,
@@ -243,11 +246,30 @@ https://<ref>.supabase.co https://*.open-meteo.com`, `style-src 'self' 'unsafe-i
 3. Set `brand.contactEmail` (an address the owner is happy to publish) before sharing the
    app; Google consent screen: privacy policy link `https://<pages>.pages.dev/privacy`,
    then Audience → Publish app (SETUP.md §4.7).
-4. Stretch (ask the owner first): delete account = Supabase Edge Function with the service
-   role (server-side only) that removes storage files, then the auth user (rows cascade).
+4. On the phone: Profile → Delete account with a throwaway Google account (checks
+   `delete_account()` on the HOSTED database; locally it passed, see "After Phase 1").
 5. Then Phase 2 (BRIEF "Later phases"): write a PLAN section first. On-device background
    removal + auto-tagging (open-source models in the browser, e.g. ONNX/WebGPU; photos never
    leave the phone), which also fixes colour detection on plain backgrounds.
+
+### After Phase 1 (2026-12-31)
+
+- **Linux build check** (what Cloudflare Pages will run): `git archive HEAD` into a `node:24`
+  container → `npm ci` (44 s) → `npm run build` passes; the lockfile has the Linux binaries
+  (rolldown, Tailwind oxide, lightningcss, Supabase CLI), and the library chunk hashes are the
+  same as the Windows build.
+- **Delete account** (Profile → Delete account → type DELETE): the app lists and deletes the
+  user's photo files through the Storage API (100 per request, progress shown), then calls
+  `delete_account()` (migration `…_delete_account.sql`, SECURITY DEFINER, no arguments,
+  deletes `auth.uid()` from `auth.users`; every table cascades). The function refuses while
+  any of the user's photos remain, so a failed run never orphans files; running it again
+  finishes the job. Then signs out locally (fallback when offline: clears the stored session
+  and caches by hand) and the sign-in page says "Your account and everything in it has been
+  deleted." once. Privacy page updated. No Edge Function, no service-role key.
+  pgTAP 07_delete_account (13): refuses with photos, deletes every row, other user untouched,
+  refuses without a user. Headless Chrome on the local stack: 12/12 (files gone from storage,
+  download 4xx, B untouched, session gone, notice once).
+- Tests: 314 Vitest, 107 pgTAP.
 
 ## Hard constraints
 
@@ -545,6 +567,15 @@ docs/           BRIEF.md, PLAN.md, SETUP.md
   by `log_wear()`; "forgotten" counts never-worn items from the day they were added.
 - **No CSP yet**: can't be tested before the deploy (`vite preview` ignores `_headers`); see
   the post-deploy list.
+- **Delete account = a SQL function, not an Edge Function**: `delete_account()` is SECURITY
+  DEFINER with no arguments and deletes only `auth.uid()`, so there's no service-role key to
+  store anywhere and the local stack (no Edge runtime) can test it. Google Play requires
+  in-app deletion for apps with sign-up.
+- **Photos first, enforced by the database**: storage rows aren't linked to the user and
+  can't be deleted with SQL (Storage's `protect_delete` trigger; the files live outside
+  Postgres), so the function refuses while photos remain. A crash halfway leaves a retryable
+  account, never orphaned photos of a deleted one.
+- **Type DELETE to confirm**: the only action with no undo gets friction a tap can't give.
 
 ## Gotchas
 
@@ -624,3 +655,9 @@ docs/           BRIEF.md, PLAN.md, SETUP.md
   under `sb-127-auth-token`.
 - Supabase CLI ≥ 3.8 prints `db:start` status as JSON, including the local keys; don't paste
   that output anywhere public (they are the well-known local demo keys, still).
+- `storage.objects` rows can't be deleted with SQL ("Use the Storage API instead", trigger
+  `storage.protect_delete`). pgTAP tests that need it: `set local storage.allow_delete_query
+= 'true'`. The Storage API deletes the row AND the file.
+- The first `db:reset` after a CLI upgrade can take ~10 minutes (new images are pulled
+  before the database is recreated); `docker ps -a` shows auth/storage "Exited" meanwhile.
+  Wait for it instead of starting another reset.

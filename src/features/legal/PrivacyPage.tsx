@@ -3,7 +3,7 @@ import { brand } from '@/app/brand';
 import { BackButton } from '@/components/ui/BackButton';
 
 /** Bump when the text below changes. */
-const UPDATED = '29 December 2026';
+const UPDATED = '31 December 2026';
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
@@ -91,23 +91,24 @@ export function PrivacyPage() {
       </Section>
 
       <Section title="Deleting your data">
+        <p>Delete any item from your closet at any time; its photo is deleted straight away.</p>
         <p>
-          Delete any item from your closet at any time; its photo is deleted straight away. Deleting
-          your whole account from inside the app is coming soon.
-          {brand.contactEmail ? (
-            <>
-              {' '}
-              Until then, email{' '}
-              <a
-                href={`mailto:${brand.contactEmail}`}
-                className="font-medium text-brand-700 underline underline-offset-2"
-              >
-                {brand.contactEmail}
-              </a>{' '}
-              from the address you sign in with, and we will delete everything within 7 days.
-            </>
-          ) : null}
+          To delete everything, open <strong>Profile → Delete account</strong>. Your photos, closet,
+          wear history, plans, suggestions and profile are deleted from our servers at once; nothing
+          is kept. Your Google account isn&apos;t affected.
         </p>
+        {brand.contactEmail ? (
+          <p>
+            If you can&apos;t sign in any more, email{' '}
+            <a
+              href={`mailto:${brand.contactEmail}`}
+              className="font-medium text-brand-700 underline underline-offset-2"
+            >
+              {brand.contactEmail}
+            </a>{' '}
+            from the address you signed in with, and we will delete everything within 7 days.
+          </p>
+        ) : null}
       </Section>
     </main>
   );

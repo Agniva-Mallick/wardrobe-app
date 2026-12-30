@@ -19,6 +19,10 @@ const OnboardingPage = lazyPage(
   'OnboardingPage',
 );
 const ProfilePage = lazyPage(() => import('@/features/profile/ProfilePage'), 'ProfilePage');
+const DeleteAccountPage = lazyPage(
+  () => import('@/features/profile/DeleteAccountPage'),
+  'DeleteAccountPage',
+);
 const TodayPage = lazyPage(() => import('@/features/today/TodayPage'), 'TodayPage');
 const LogWearPage = lazyPage(() => import('@/features/today/LogWearPage'), 'LogWearPage');
 const ClosetPage = lazyPage(() => import('@/features/closet/ClosetPage'), 'ClosetPage');
@@ -67,6 +71,7 @@ export function AppRoutes() {
                 <Route path="plan" element={<PlanPage />} />
                 <Route path="plan/new" element={<NewPlanPage />} />
                 <Route path="profile" element={<ProfilePage />} />
+                <Route path="profile/delete" element={<DeleteAccountPage />} />
                 <Route path="*" element={<NotFoundPage />} />
               </Route>
             </Route>
