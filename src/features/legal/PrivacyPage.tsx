@@ -79,6 +79,10 @@ export function PrivacyPage() {
             forecast or the usual weather for a date.
           </li>
           <li>City search: the text you type while picking your city goes to Open-Meteo.</li>
+          <li>
+            Share: the outfit picture is made on your phone and goes only to the app you pick
+            (WhatsApp, for example). We don&apos;t upload it anywhere.
+          </li>
           <li>Everything else goes only to your own account on Supabase.</li>
         </ul>
       </Section>

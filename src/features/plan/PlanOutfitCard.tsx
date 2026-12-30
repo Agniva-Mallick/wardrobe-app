@@ -3,8 +3,11 @@ import { useId } from 'react';
 import { useNavigate } from 'react-router';
 import { Button } from '@/components/ui/Button';
 import { itemDisplayName } from '@/domain/itemName';
+import { occasionLabel } from '@/domain/occasions';
 import type { Suggestion } from '@/engine/types';
+import { collageDate } from '@/features/suggestions/collageData';
 import { OutfitPieces, OutfitReasons } from '@/features/suggestions/OutfitPieces';
+import { ShareOutfit } from '@/features/suggestions/ShareOutfit';
 import { SkippedOutfit } from '@/features/suggestions/SkippedOutfit';
 import { outfitItemIds, type SuggestionScreen } from '@/features/suggestions/suggestionData';
 import { useSuggestionAction } from '@/features/suggestions/useSuggestionAction';
@@ -51,6 +54,7 @@ export function PlanOutfitCard({
   }
 
   const heading = `Outfit ${String(index + 1)}`;
+  const pieces = suggestion.pieces.map(({ item }) => ({ id: item.id, fallbackName: item.name }));
 
   if (action === 'skipped') {
     return (
@@ -69,15 +73,22 @@ export function PlanOutfitCard({
       aria-labelledby={headingId}
       className="rounded-2xl border border-stone-200 bg-white p-4"
     >
-      <h2 id={headingId} className="text-sm font-semibold text-stone-500">
-        {heading}
-      </h2>
+      <div className="-mt-2 -mr-2 flex items-start justify-between gap-2">
+        <h2 id={headingId} className="py-3 text-sm font-semibold text-stone-500">
+          {heading}
+        </h2>
+        {/* Sharing a candidate before saving: "which one should I wear?" */}
+        <ShareOutfit
+          className="text-right"
+          title={title.trim() || `Outfit for ${occasionLabel(screen.occasion)}`}
+          subtitle={collageDate(screen.date)}
+          date={screen.date}
+          pieces={pieces}
+          itemsById={itemsById}
+        />
+      </div>
 
-      <OutfitPieces
-        pieces={suggestion.pieces.map(({ item }) => ({ id: item.id, fallbackName: item.name }))}
-        itemsById={itemsById}
-        nameOf={itemDisplayName}
-      />
+      <OutfitPieces pieces={pieces} itemsById={itemsById} nameOf={itemDisplayName} />
       <OutfitReasons reasons={suggestion.reasons} />
 
       {savePlan.isError ? (

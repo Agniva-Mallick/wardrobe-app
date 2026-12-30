@@ -83,6 +83,7 @@ describe('TodayPage', () => {
     expect(cards).toHaveLength(3);
     for (const card of cards) {
       expect(within(card).getAllByRole('listitem').length).toBeGreaterThanOrEqual(4);
+      expect(within(card).getByRole('button', { name: 'Share' })).toBeTruthy();
     }
     expect(screen.getByText('25°C')).toBeTruthy();
     expect(screen.getByRole('link', { name: 'Weather data by Open-Meteo.com' })).toBeTruthy();

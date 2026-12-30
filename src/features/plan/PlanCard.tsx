@@ -4,7 +4,9 @@ import { Button } from '@/components/ui/Button';
 import { itemDisplayName } from '@/domain/itemName';
 import { occasionLabel } from '@/domain/occasions';
 import type { IsoDate } from '@/engine/types';
+import { collageDate } from '@/features/suggestions/collageData';
 import { OutfitPieces } from '@/features/suggestions/OutfitPieces';
+import { ShareOutfit } from '@/features/suggestions/ShareOutfit';
 import type { Item } from '@/lib/supabase/types';
 import { useDeletePlan } from './api';
 import { pieceWarning, planDateLabel, planHeading, type Plan } from './planData';
@@ -35,11 +37,29 @@ export function PlanCard({ plan, today, itemsById, highlighted }: PlanCardProps)
       aria-labelledby={headingId}
       className={`rounded-2xl border bg-white p-4 ${highlighted ? 'border-brand-300 ring-2 ring-brand-100' : 'border-stone-200'}`}
     >
-      <p className="text-sm font-semibold text-brand-800">{planDateLabel(plan.date, today)}</p>
-      <h2 id={headingId} className="text-lg font-semibold">
-        {heading}
-      </h2>
-      {plan.title ? <p className="text-sm text-stone-600">{occasionLabel(plan.occasion)}</p> : null}
+      <div className="-mr-2 flex items-start justify-between gap-2">
+        <div className="min-w-0">
+          <p className="text-sm font-semibold text-brand-800">{planDateLabel(plan.date, today)}</p>
+          <h2 id={headingId} className="text-lg font-semibold">
+            {heading}
+          </h2>
+          {plan.title ? (
+            <p className="text-sm text-stone-600">{occasionLabel(plan.occasion)}</p>
+          ) : null}
+        </div>
+        <ShareOutfit
+          className="shrink-0 text-right"
+          title={heading}
+          subtitle={
+            plan.title
+              ? `${occasionLabel(plan.occasion)} · ${collageDate(plan.date)}`
+              : collageDate(plan.date)
+          }
+          date={plan.date}
+          pieces={pieces}
+          itemsById={itemsById}
+        />
+      </div>
 
       <OutfitPieces pieces={pieces} itemsById={itemsById} nameOf={itemDisplayName} />
 

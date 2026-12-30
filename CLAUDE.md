@@ -275,7 +275,7 @@ https://<ref>.supabase.co https://*.open-meteo.com`, `style-src 'self' 'unsafe-i
   match the migrations" (`db:types` + `git diff --exit-code`). README has the badge. Checked
   first in a Linux `node:24` container: `npm run check` passes there too.
 - **Wear history with undo** (`/today/history`, "Wear history" under "Log what I wore" on
-  Today): the last 60 days of wear logs by day ("Today", "Yesterday", "Mon, 29 Dec"), pieces
+  Today): the last 60 days of wear logs by day ("Today", "Yesterday", "Mon, 28 Dec"), pieces
   in slot order linking to the item, occasion label; "Remove" → inline confirm →
   `unlog_wear()` (migration `…_unlog_wear.sql`, SECURITY INVOKER): the log goes, each piece's
   wear and wash counts −1 (never below 0), `last_worn_on` falls back to the latest remaining
@@ -293,7 +293,19 @@ https://<ref>.supabase.co https://*.open-meteo.com`, `style-src 'self' 'unsafe-i
   vs OpenAI CLIP B/32 16/32; 4-bit Marqo same accuracy but 2× slower on WASM. Background:
   U²-Netp (4.4 MB, 440–990 ms) beats MODNet (portrait model). Results, exclusions (licences) and
   the proposed design are in PLAN's "Phase 2 plan".
-- Tests: 323 Vitest, 125 pgTAP.
+- **Share outfit** (Today's cards, new-plan candidates, saved plans): "Share" draws the outfit
+  on the phone as one 1080×1350 JPEG (title, date, a tile per piece with its name, "Styled
+  with Wardrobe") and opens the share sheet (`navigator.share` with the file); without file
+  sharing (most desktops) the picture is downloaded with a note. Full 800px photos via the
+  signed-URL cache, colour tiles for pieces without a photo (or when a photo fails). If the
+  browser refuses because the tap is too old (photos took a while), the button becomes "Send
+  picture" for one more tap. Pure layout in `collageData.ts` (tested), drawing in
+  `outfitCollage.ts`, own 4 KB gzip chunk. Also: photo tiles in the app and the picture got
+  a faint outline (white clothes vanished on white cards). Privacy page: shared pictures are
+  made on the phone and go only where the user sends them. Headless Chrome: 9/9 (JPEG handed
+  to the share sheet with the right name/title/caption, 1080×1350, plan + candidate sharing,
+  download fallback, outline present, no console errors).
+- Tests: 349 Vitest, 125 pgTAP.
 
 ## Hard constraints
 
@@ -605,6 +617,11 @@ tools/ml-spike/ Phase 2 model spike (standalone: own package.json, ESLint-ignore
   every log: in the app every date comes from a log, so it's exact without a new column; the
   suggestion row is matched by date + "all its pieces were in the log" (overlap alone could
   revert a second outfit worn the same day with the same shoes).
+- **Share = a picture made on the phone, not a link**: a link would need public pages for
+  private closets; a JPEG works in every chat app, offline, and nothing is uploaded. 4:5 so
+  WhatsApp/Instagram show it uncropped; the date is written out ("Sat, 9 Jan") because the
+  picture is often seen a day later. Web Share needs a recent tap, so a slow picture gets a
+  second "Send picture" tap instead of failing.
 - **CI runs the database too**: migrations are applied from scratch and pgTAP runs on every
   push, and a stale `database.types.ts` fails the build, so "works on my machine" can't hide
   a migration that only applies on top of an old local database.

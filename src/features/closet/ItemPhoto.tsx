@@ -28,7 +28,10 @@ export function ItemPhoto({ path, colorHex, alt, fit = 'cover', className = '' }
   const showImage = url !== null && url !== failedUrl;
 
   return (
-    <div className={`relative overflow-hidden bg-stone-100 ${className}`}>
+    // The ::after outline sits above the photo: white clothes on a white card stay visible.
+    <div
+      className={`relative overflow-hidden bg-stone-100 after:pointer-events-none after:absolute after:inset-0 after:rounded-[inherit] after:ring-1 after:ring-black/10 after:ring-inset ${className}`}
+    >
       {!showImage || loadedUrl !== url ? (
         <div
           aria-hidden
