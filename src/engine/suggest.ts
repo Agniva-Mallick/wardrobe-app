@@ -321,7 +321,10 @@ export function suggestOutfits(input: SuggestInput): SuggestResult {
   if (outfits.length === 0) {
     const bySlot = candidatesBySlot(input.items, engine.filterCtx, new Set(RELAX_ORDER));
     const anchor = findAnchor(bySlot, anchorId);
-    if (anchorId !== undefined && !anchor) {
+    const templates = templatesFor(rules.templates, anchor?.item.slot);
+    // Also when the occasion has no outfit shape for it (a set for an occasion with
+    // separates only), which would otherwise read "No clean  for …".
+    if (anchorId !== undefined && (!anchor || templates.length === 0)) {
       return {
         ...base,
         suggestions: [],
@@ -330,7 +333,7 @@ export function suggestOutfits(input: SuggestInput): SuggestResult {
         missing: `This piece isn't usually worn to ${rules.phrase}.`,
       };
     }
-    const empty = templatesFor(rules.templates, anchor?.item.slot).map((template) =>
+    const empty = templates.map((template) =>
       TEMPLATE_SLOTS[template].filter((slot) => (bySlot.get(slot) ?? []).length === 0),
     );
     return {

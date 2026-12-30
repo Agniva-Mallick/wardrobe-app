@@ -103,7 +103,9 @@ dash.cloudflare.com → sign up (free).
    (Vite)** · Build command `npm run build` · Build output directory `dist`.
 3. **Environment variables** (Production and Preview): `VITE_SUPABASE_URL` =
    `https://<ref>.supabase.co`, `VITE_SUPABASE_PUBLISHABLE_KEY` = the publishable key,
-   `NODE_VERSION` = `24`.
+   `NODE_VERSION` = `24`. Set them BEFORE the first deploy: the build stops with an error
+   when `VITE_SUPABASE_URL` is missing, because the Content-Security-Policy in `_headers` is
+   generated from it.
 4. Save and Deploy, then finish Supabase step 3.4 and Google step 4.6 with the Pages URL.
 
 Note: preview deploys use the same (production) Supabase project.
