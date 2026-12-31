@@ -60,11 +60,9 @@ checks + 5/5 service-worker checks, scripts were scratch files, not committed):
 
 Open from slice 2 (owner steps, in order; do these before or alongside slice 4):
 
-1. Hosted DB: owner runs `npx supabase login` and
-   `npx supabase link --project-ref wglleuorlfycunodqoxn` (types the DB password). Then
-   `npm run db:push:prod -- --dry-run`, `npm run db:push:prod -- --yes`, and confirm with
-   `npx supabase migration list --remote`. The dry run should list every migration up to
-   `…_plans.sql` (slice 7), `…_delete_account.sql` and `…_unlog_wear.sql` (both 2026-12-31).
+1. ~~Hosted DB~~ **DONE 2026-12-31**: CLI logged in and linked; all 9 migrations (up to
+   `…_unlog_wear.sql`) pushed; `migration list --remote` shows local = remote. Next schema
+   change: `npm run db:push:prod -- --dry-run`, then `-- --yes` (see Gotchas: IPv6).
 2. Google OAuth client (SETUP.md §4) → paste ID/secret into the hosted dashboard (§3.3) and
    into local `supabase/.env` → `db:stop`/`db:start` → test "Continue with Google" locally.
 3. Cloudflare Pages (SETUP.md §5): `VITE_SUPABASE_URL=https://wglleuorlfycunodqoxn.supabase.co`,
@@ -745,6 +743,11 @@ tools/ml-spike/ Phase 2 model spike (standalone: own package.json, ESLint-ignore
   sourcemap build (`npx vite build --sourcemap --outDir <tmp>`).
 - Supabase free projects pause after 7 days idle; free tier: 500 MB DB, 1 GB storage,
   5 GB egress/month.
+- **`db push` says "IPv6 is not supported on your current network"**: the direct DB host is
+  IPv6-only; the CLI uses the IPv4 pooler only if `supabase link` saved
+  `supabase/.temp/pooler-url`. A link made while the project was paused or `COMING_UP`
+  doesn't save it: wait for `ACTIVE_HEALTHY` (`npx supabase projects list`), link again.
+  CLI 3.8 needs no DB password for push ("Initialising login role…").
 - iPhone Safari may not encode WebP from canvas: `canvas.toBlob('image/webp')` silently
   returns a PNG there, so `encodeWithFallback` checks `blob.type` and re-encodes as JPEG.
 - Colour detection is best-effort: a small, off-centre garment on a large plain background
